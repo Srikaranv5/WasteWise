@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CITY_SEED, DEFAULT_SCENARIO, FESTIVAL } from '../../domain/config'
-import { createCity, createDemandTape, runComparison } from '../../engine'
+import { TORONTO_EVENT } from '../../domain/config'
+import { createDemandTape, runComparison } from '../../engine'
+import { torontoCity as city, torontoScenario } from '../../test-fixtures/toronto'
 import Comparison, { formatComparisonChange } from './Comparison'
 
 afterEach(cleanup)
@@ -11,19 +12,21 @@ describe('comparison controls', () => {
   it('configures scenarios and durations through the shared contract', () => {
     const configure = vi.fn()
     const onRun = vi.fn()
-    const { rerender } = render(<Comparison config={DEFAULT_SCENARIO} configure={configure}
+    const { rerender } = render(<Comparison city={city} config={torontoScenario} configure={configure}
       result={null} running={false} runComparison={onRun} />)
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Comparison scenario' }), { target: { value: 'festival' } })
-    expect(configure).toHaveBeenCalledWith({ ...DEFAULT_SCENARIO, name: FESTIVAL.name, events: [FESTIVAL] })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Comparison scenario' }), { target: { value: 'event' } })
+    expect(configure).toHaveBeenCalledWith({ ...torontoScenario, name: TORONTO_EVENT.name, events: [TORONTO_EVENT] })
 
-    const festivalConfig = { ...DEFAULT_SCENARIO, name: FESTIVAL.name, events: [FESTIVAL] }
-    rerender(<Comparison config={festivalConfig} configure={configure}
+    const eventConfig = { ...torontoScenario, name: TORONTO_EVENT.name, events: [TORONTO_EVENT] }
+    rerender(<Comparison city={city} config={eventConfig} configure={configure}
       result={null} running={false} runComparison={onRun} />)
     fireEvent.change(screen.getByRole('combobox', { name: 'Comparison duration' }), { target: { value: '14' } })
-    expect(configure).toHaveBeenLastCalledWith({ ...festivalConfig, durationDays: 14 })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Festival district' }), { target: { value: 'commercial' } })
-    expect(configure).toHaveBeenLastCalledWith({ ...festivalConfig, events: [{ ...FESTIVAL, districtId: 'commercial' }] })
+    expect(configure).toHaveBeenLastCalledWith({ ...eventConfig, durationDays: 14 })
+    expect(screen.getByRole('combobox', { name: 'Event district' })).toHaveProperty('value', TORONTO_EVENT.districtId)
+    fireEvent.change(screen.getByRole('slider', { name: 'Event duration' }), { target: { value: '12' } })
+    expect(configure).toHaveBeenLastCalledWith({ ...eventConfig,
+      events: [{ ...TORONTO_EVENT, endMinute: TORONTO_EVENT.startMinute + 12 * 60 }] })
 
     fireEvent.click(screen.getByRole('button', { name: 'Run comparison' }))
     expect(onRun).toHaveBeenCalledOnce()
@@ -39,14 +42,13 @@ describe('comparison controls', () => {
   })
 
   it('labels every result cell and downloads the totals as CSV', async () => {
-    const city = createCity(DEFAULT_CITY_SEED)
-    const config = { ...DEFAULT_SCENARIO, durationDays: 1 }
+    const config = { ...torontoScenario, durationDays: 1 }
     const result = runComparison(city, config, createDemandTape(city, config))
     const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:comparison')
     const revokeObjectURL = vi.fn()
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }))
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    render(<Comparison config={config} configure={vi.fn()} result={result} running={false} runComparison={vi.fn()} />)
+    render(<Comparison city={city} config={config} configure={vi.fn()} result={result} running={false} runComparison={vi.fn()} />)
 
     const row = screen.getByRole('rowheader', { name: 'Estimated tailpipe CO₂' }).closest('tr')
     expect(row?.querySelectorAll('td[data-label]')).toHaveLength(3)
@@ -60,6 +62,7 @@ describe('comparison controls', () => {
       reader.readAsText(blob)
     })
     expect(text).toContain('Estimated tailpipe CO₂,kg,')
+    expect(text).toContain('Pilot area,Riverside–Leslieville')
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:comparison')
     click.mockRestore()

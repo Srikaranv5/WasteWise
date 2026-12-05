@@ -1,8 +1,8 @@
 # WasteWise
 
-WasteWise is an offline browser simulator for predictive municipal waste collection. It compares a fixed collection schedule with an adaptive, forecast-driven policy on the same city, fleet, and demand. Choose fictional Harbor City or the Toronto Pilot, which uses real municipal geography and simulated waste operations.
+WasteWise is an offline browser simulator for predictive municipal waste collection. It compares a fixed collection schedule with an adaptive, forecast-driven policy on the same city, fleet, and demand. It runs on the Toronto Pilot: 94 documented public litter locations in Riverside–Leslieville on real City of Toronto streets, with simulated waste operations.
 
-The Toronto pilot extends the 1.0.0 simulator. See the [pilot report](docs/TORONTO_PILOT.md) and [changelog](CHANGELOG.md).
+See the [pilot report](docs/TORONTO_PILOT.md) and [changelog](CHANGELOG.md).
 
 ## Run it
 
@@ -16,14 +16,14 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173/?city=toronto` for the Toronto walkthrough. The **City environment** selector switches between Toronto and Harbor City. The Toronto asset is bundled locally.
+The app opens directly on the Toronto map. The dataset is bundled with the app, so it runs without a network connection.
 
 ## What it does
 
 - **Overview:** live city status, collection alerts, fleet activity, fill trend, waste mix, and district breakdown.
 - **Digital Twin:** the same city in an offline 2D map (Leaflet, no tile server) and a 3D scene (Three.js), with shared bin selection, filters, animated trucks, and recorded route replay. The 3D view falls back to 2D when WebGL is unavailable.
 - **Route Optimizer:** previews a dispatch for either policy, with per-truck itineraries, capacity reservations, unassigned bins with reasons, and replays of completed shifts.
-- **Strategy Comparison:** runs both policies on one demand tape for 1–14 simulated days, with an optional festival event, charts, a full metrics table, and CSV download.
+- **Strategy Comparison:** runs both policies on one demand tape for 1–14 simulated days, with an optional Riverside demand event, charts, a full metrics table, and CSV download.
 - **Settings and Methodology:** editable fuel, emissions, cost, and fleet assumptions with validation, plus the formulas behind every estimate.
 - **Demo mode:** a six-step guided walkthrough that starts from the same city, clock, settings, and fill levels every time. See the [demo script](docs/DEMO_SCRIPT.md).
 

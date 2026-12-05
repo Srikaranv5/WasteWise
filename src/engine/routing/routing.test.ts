@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { DAY_MINUTES, DEFAULT_CITY_SEED, DEFAULT_SCENARIO, fleet } from '../../domain/config'
+import { DAY_MINUTES, DEFAULT_SCENARIO, fleet } from '../../domain/config'
 import type { BinSpec, City, SimulationSnapshot } from '../../domain/model'
 import { tinyCity } from '../../test-fixtures/tinyCity'
+import { torontoNetwork as city } from '../../test-fixtures/toronto'
 import { forecastBins } from '../forecast/forecast'
-import { createCity } from '../world/city'
 import { improveOrder, planRoutes, routeLeg, validateRoutePlan } from './optimization'
 import { roadGraph, travelMinutes } from './roads'
 
-const city = createCity(DEFAULT_CITY_SEED)
 function snapshot(minute = 480): SimulationSnapshot {
   return {
     minute, trucks: {},

@@ -4,8 +4,9 @@ async function openCompletedReplay(page: Page) {
   await page.goto('/#twin')
   await expect(page.getByRole('heading', { name: 'Digital Twin' })).toBeVisible()
   const step = page.getByRole('button', { name: 'Step simulation one hour' })
-  for (let hour = 0; hour < 17; hour++) await step.click()
-  await expect(page.getByLabel('Day 1, 17:00')).toBeVisible()
+  // The first modeled shift leaves at 20:00 and TRK-01 returns at 01:30 the next day.
+  for (let hour = 0; hour < 26; hour++) await step.click()
+  await expect(page.getByLabel('2026-12-01, 02:00 Toronto time')).toBeVisible()
   await page.getByRole('button', { name: 'Replay route for TRK-01' }).click()
   const playback = page.getByRole('region', { name: 'Route playback' })
   await expect(playback).toBeVisible()

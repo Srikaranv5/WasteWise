@@ -61,6 +61,8 @@ export interface City {
   readonly areas?: readonly GeographicArea[]
   readonly residentialCalendars?: readonly CollectionCalendar[]
 }
+/** A city loaded from a validated geographic dataset. The application runs only on these; engine tests may use plain cities. */
+export type GeographicCity = City & { readonly metadata: CityDatasetMetadata }
 export interface BinState {
   readonly binId: string
   readonly fillL: number

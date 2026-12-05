@@ -56,7 +56,7 @@ npm run build
 npm run preview -- --host 127.0.0.1
 ```
 
-Open `http://127.0.0.1:4173/?city=toronto`. The environment selector can switch to Harbor City. The production build uses a same-origin dataset asset and serves both maps without external requests. The [demo script](DEMO_SCRIPT.md) describes the six steps. The [pipeline guide](DATA_PIPELINE.md) explains exact regeneration.
+Open `http://127.0.0.1:4173/`. The app opens on the Toronto map. The production build uses a same-origin dataset asset and serves both maps without external requests. The [demo script](DEMO_SCRIPT.md) describes the six steps. The [pipeline guide](DATA_PIPELINE.md) explains exact regeneration.
 
 ## Default seven-day experiment
 

@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { DAY_MINUTES, DEFAULT_CITY_SEED, DEFAULT_SCENARIO, FESTIVAL } from '../../domain/config'
+import { DAY_MINUTES, DEFAULT_SCENARIO, TORONTO_EVENT } from '../../domain/config'
 import type { City, DemandTape, ScenarioConfig, SimulationRun } from '../../domain/model'
 import { tinyCity } from '../../test-fixtures/tinyCity'
+import { torontoNetwork as city } from '../../test-fixtures/toronto'
 import {
-  advanceRun, computeMetrics, createCity, createDemandTape, createRun, forecastBins, planRoutes, runComparison,
+  advanceRun, computeMetrics, createDemandTape, createRun, forecastBins, planRoutes, runComparison,
 } from '../index'
 import { roadGraph } from '../routing/roads'
 
-const city = createCity(DEFAULT_CITY_SEED)
-const festival: ScenarioConfig = { ...DEFAULT_SCENARIO, name: 'Harbor Festival', events: [FESTIVAL] }
+// Daily dispatch on the real Toronto roads, with the modeled event to exercise announced demand.
+const withEvent: ScenarioConfig = { ...DEFAULT_SCENARIO, name: TORONTO_EVENT.name, events: [TORONTO_EVENT] }
 
 function expectConservation(run: SimulationRun) {
   const metrics = computeMetrics(run, run.config.assumptions)
@@ -25,8 +26,8 @@ function expectConservation(run: SimulationRun) {
 
 describe('discrete-event simulation', () => {
   it('uses the same immutable state for incremental and direct execution', () => {
-    const tape = createDemandTape(city, festival)
-    const starting = createRun(city, festival, 'adaptive')
+    const tape = createDemandTape(city, withEvent)
+    const starting = createRun(city, withEvent, 'adaptive')
     const original = structuredClone(starting)
     const direct = advanceRun(starting, tape.endMinute, tape)
     const stepped = [60, 480, 482, 530, 560, 1440, 1925, 4110, 6573, tape.endMinute]
@@ -77,8 +78,8 @@ describe('discrete-event simulation', () => {
   })
 
   it('reserves enough volume, runs one shift per truck, and follows valid road edges', () => {
-    const config: ScenarioConfig = { ...festival, durationDays: 3,
-      assumptions: { ...festival.assumptions, truckCapacityL: 5200, maxRouteMinutes: 125 },
+    const config: ScenarioConfig = { ...withEvent, durationDays: 3,
+      assumptions: { ...withEvent.assumptions, truckCapacityL: 5200, maxRouteMinutes: 125 },
     }
     const tape = createDemandTape(city, config)
     for (const policy of ['traditional', 'adaptive'] as const) {
@@ -111,11 +112,11 @@ describe('discrete-event simulation', () => {
   })
 
   it('keeps route previews and timeline inspection read-only', () => {
-    const tape = createDemandTape(city, festival)
-    const run = advanceRun(createRun(city, festival, 'adaptive'), 700, tape)
+    const tape = createDemandTape(city, withEvent)
+    const run = advanceRun(createRun(city, withEvent, 'adaptive'), 700, tape)
     const before = structuredClone(run)
     expect(run.timelines.length).toBeGreaterThan(0)
-    const plan = planRoutes(city, run.snapshot, forecastBins(run.snapshot, city, festival), festival, 'adaptive')
+    const plan = planRoutes(city, run.snapshot, forecastBins(run.snapshot, city, withEvent), withEvent, 'adaptive')
     expect(plan.dispatchMinute).toBe(run.snapshot.minute)
     expect(run).toEqual(before)
   })
@@ -123,9 +124,9 @@ describe('discrete-event simulation', () => {
 
 describe('paired comparison', () => {
   it('starts with identical storage and deposits the same seven days of demand', () => {
-    const demandTape = createDemandTape(city, festival)
-    const result = runComparison(city, festival, demandTape)
-    const independent = runComparison(city, festival, demandTape)
+    const demandTape = createDemandTape(city, withEvent)
+    const result = runComparison(city, withEvent, demandTape)
+    const independent = runComparison(city, withEvent, demandTape)
     expect(result).toEqual(independent)
     expect(result.durationMinutes).toBe(7 * DAY_MINUTES)
     expect(result.traditionalSeries[0]).toEqual(result.adaptiveSeries[0])

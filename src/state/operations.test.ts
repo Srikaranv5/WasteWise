@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as engine from '../engine'
 import { DEFAULT_ASSUMPTIONS, DEFAULT_SCENARIO } from '../domain/config'
-import { bindClock, createOperationsStore, LIVE_TICK_MS } from './operations'
+import { torontoCity } from '../test-fixtures/toronto'
+import { bindClock, createOperationsStore, dispatchEndMinute, LIVE_TICK_MS } from './operations'
 
 describe('shared operations state', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
   function startStore() {
-    return createOperationsStore(engine, () => ({ getItem: () => null, setItem: () => {} }))
+    return createOperationsStore(engine, torontoCity, () => ({ getItem: () => null, setItem: () => {} }))
   }
 
   it('uses one clock, stops on cleanup, and remounts cleanly', () => {
@@ -49,7 +50,7 @@ describe('shared operations state', () => {
     store.getState().previewRoutes()
     expect(store.getState().plan?.routes.length).toBeGreaterThan(0)
     expect(store.getState().run).toBe(beforePreview)
-    store.getState().advanceTo(960)
+    store.getState().advanceTo(dispatchEndMinute(store.getState().run.config, store.getState().city))
     const beforeReplay = store.getState().run
     const timeline = beforeReplay.timelines.find((item) => beforeReplay.completedRouteIds.includes(item.id))
     expect(timeline).toBeDefined()
@@ -67,7 +68,7 @@ describe('shared operations state', () => {
   it('invalidates pending and completed comparisons after configuration changes', () => {
     const store = startStore()
     store.getState().runComparison()
-    store.getState().configureScenario('festival')
+    store.getState().configureScenario('event')
     vi.runAllTimers()
     expect(store.getState().comparison).toBeNull()
     expect(store.getState().comparing).toBe(false)
@@ -86,11 +87,11 @@ describe('shared operations state', () => {
       version: 1, data: { mode: '2d', speed: 4, scenario: 'standard', livePolicy: 'traditional', assumptions: custom },
     })
     const storage = () => ({ getItem: () => saved, setItem: (_key: string, value: string) => { saved = value } })
-    const store = createOperationsStore(engine, storage)
+    const store = createOperationsStore(engine, torontoCity, storage)
     const before = saved
     store.getState().startDemo()
     expect(store.getState().preferences.assumptions.fuelPricePerL).toBe(DEFAULT_ASSUMPTIONS.fuelPricePerL)
-    store.getState().configureScenario('festival')
+    store.getState().configureScenario('event')
     store.getState().setSpeed(8)
     expect(saved).toBe(before)
     store.getState().setDemoStep(null)

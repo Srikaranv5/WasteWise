@@ -1,6 +1,6 @@
 import { TRUCK_COLORS, TRUCK_IDS } from '../../domain/config'
 import { fillColor, fillFraction, lerpPoint } from '../../domain/geometry'
-import type { BinSpec, City, Forecast, PlaybackSegment, Point, RoadEdge, RoadNode, RouteTimeline, SimulationRun } from '../../domain/model'
+import type { BinSpec, City, Forecast, GeographicCity, PlaybackSegment, Point, RoadEdge, RoadNode, RouteTimeline, SimulationRun } from '../../domain/model'
 import type { CityFilters, CityWorkspaceProps } from '../../domain/views'
 import { roadGraph } from '../../engine/routing/roads'
 
@@ -44,7 +44,7 @@ export interface TruckMarker {
 }
 
 export interface MapSceneProps {
-  readonly city: City
+  readonly city: GeographicCity
   readonly nodes: ReadonlyMap<string, RoadNode>
   readonly markers: readonly BinMarker[]
   readonly selectedBinId: string | null
@@ -78,7 +78,7 @@ export function getBinMarkers(city: City, run: SimulationRun, filters: CityFilte
       (filters.category !== 'all' && spec.category !== filters.category) ||
       (filters.fill !== 'all' && tier !== filters.fill) ||
       (filters.priority && filters.priority !== 'all' && filters.priority !== priority) ||
-      (filters.provenance && filters.provenance !== 'all' && filters.provenance !== (details?.provenance ?? 'procedural')) ||
+      (filters.provenance && filters.provenance !== 'all' && filters.provenance !== details?.provenance) ||
       (filters.receptacle && filters.receptacle !== 'all' && filters.receptacle !== details?.receptacleType) ||
       (filters.frequency && filters.frequency !== 'all' && filters.frequency !== (frequency === undefined ? 'modeled' : String(frequency))) ||
       (filters.serviceProfile && filters.serviceProfile !== 'all' && filters.serviceProfile !== details?.serviceProfile) ||

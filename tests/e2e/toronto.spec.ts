@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test'
 
-const environment = 'City environment'
-
 async function guardOffline(page: import('@playwright/test').Page, baseURL: string) {
   const offOrigin: string[] = []
   await page.route('**/*', (route) => {
@@ -17,9 +15,9 @@ test('runs the Toronto presentation offline through real maps, replay and paired
   const offOrigin = await guardOffline(page, baseURL!)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/?city=toronto')
+  await page.goto('/')
   await expect(page.getByText('Real-world geography · Simulated waste operations')).toBeVisible()
-  await expect(page.getByRole('combobox', { name: environment })).toHaveValue('toronto')
+  await expect(page.getByRole('combobox', { name: 'City environment' })).toHaveCount(0)
   await page.getByRole('button', { name: /Demo mode/ }).click()
   const guide = page.getByRole('region', { name: 'Demo guide' })
   await expect(guide.getByText('Step 1 of 6')).toBeVisible()
@@ -58,7 +56,7 @@ test('runs the Toronto presentation offline through real maps, replay and paired
   expect(errors).toEqual([])
 })
 
-test('switches city state and preferences and restores Toronto in the 2D WebGL fallback', async ({ page }) => {
+test('keeps Toronto selection, filters and preferences in the 2D WebGL fallback', async ({ page }) => {
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
@@ -70,14 +68,8 @@ test('switches city state and preferences and restores Toronto in the 2D WebGL f
     })
   })
   await page.goto('/#twin')
-  const selector = page.getByRole('combobox', { name: environment })
-  await page.getByRole('button', { name: 'Inspect BIN-001' }).click()
-  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4')
-  await selector.selectOption('toronto')
-  await expect(page.getByText('Real-world geography · Simulated waste operations')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Bin details' })).toHaveCount(0)
   await expect(page.getByText('3D is unavailable on this device. Showing the same city in 2D.')).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Simulation speed' })).toHaveValue('1')
+  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4')
   const bin = page.getByRole('button', { name: /Inspect LR-/ }).first()
   await bin.click()
   await expect(page.getByText('Documented receptacle location')).toBeVisible()
@@ -86,21 +78,19 @@ test('switches city state and preferences and restores Toronto in the 2D WebGL f
   await expect(page.getByText('No bins match these filters.')).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(bin).toBeVisible()
-  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('2')
   await page.reload()
-  await expect(page.getByRole('combobox', { name: environment })).toHaveValue('toronto')
-  await expect(page.getByRole('combobox', { name: 'Simulation speed' })).toHaveValue('2')
-  await selector.selectOption('harbor')
-  await expect(page.getByRole('button', { name: 'Inspect BIN-001' })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Simulation speed' })).toHaveValue('4')
+  await expect(page.getByText('3D is unavailable on this device. Showing the same city in 2D.')).toBeVisible()
 })
 
-test('reports a corrupt local Toronto dataset and keeps Harbor City available', async ({ page }) => {
+test('reports a corrupt local Toronto dataset and recovers when it loads again', async ({ page }) => {
   await page.route('**/toronto-*.json', (route) => route.fulfill({ json: { invalid: true } }))
-  await page.goto('/?city=toronto')
-  await expect(page.getByRole('alert')).toContainText('Toronto could not load')
-  await page.getByRole('button', { name: 'Use Harbor City' }).click()
-  await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect(page.getByRole('combobox', { name: environment })).toHaveValue('harbor')
+  await page.goto('/')
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('The Toronto map could not load')
+  await expect(alert).toContainText('Invalid Toronto dataset')
+  await page.unroute('**/toronto-*.json')
+  await alert.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

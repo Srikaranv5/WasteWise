@@ -2,7 +2,7 @@
 
 Integration branch: `main`. A milestone reaches DONE after its acceptance checks pass on this branch.
 
-Current integration (2026-12-05): M00–M18 are the release 1.0.0 baseline. M19 is complete for the Toronto public litter pilot. The verified `m19/toronto-pilot` integration is based on `2c29917`. The newer parent repository contains the 1.0.0 baseline. Earlier dated checkpoint notes remain as historical records.
+Current integration (2026-12-05): release 1.1.0. M00–M18 built the 1.0.0 simulator, M19 added the Toronto public litter pilot, and M20 made Toronto the only map. Earlier dated checkpoint notes, including Harbor City mentions under M00–M19, remain as historical records.
 
 | ID | Title | Priority | Owner | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -26,6 +26,7 @@ Current integration (2026-12-05): M00–M18 are the release 1.0.0 baseline. M19 
 | M17 | Final release and documentation | P0 | Integration | M14, M16 | DONE |
 | M18 | Optional final enhancements | P2 | Integration | M17 | DONE |
 | M19 | Toronto pilot district map | P1 | Integration + Engine + Maps | M12, contract review | DONE |
+| M20 | Toronto-only application | P1 | Integration | M19 | DONE |
 
 ## M00 · Initialization
 
@@ -292,4 +293,13 @@ Final local acceptance on 2026-12-05:
 - `WASTEWISE_E2E_PREBUILT=1 WASTEWISE_E2E_PORT=4188 npm run test:e2e -- --workers=1 --timeout=60000` passed: 27/27 Chromium cases. The Toronto demo, 2D WebGL fallback, provenance filters, preference isolation, corrupt data recovery, phone layout and Harbor City regression cases all ran. The offline demo blocked off-origin requests and observed zero attempted external requests.
 - `python scripts/geo/prepare.py --check` reproduced the bundled data and validation report byte for byte. `python -m unittest discover -s scripts/geo -v` passed 5/5 geospatial tests using the pinned environment.
 - Earlier runs hit environment timeouts during test concurrency and the browser server's redundant build. The final browser run reused the verified production build and used one worker. The 320 px layout regression introduced by the selector was fixed and passed in the final suite.
-- A separate presentation laptop and a full screen-reader audit remain unverified. Residential coverage is published 2026 context. Use the Toronto presentation URL to start the six-step public litter demo, and use Harbor City as the generic offline fallback.
+- A separate presentation laptop and a full screen-reader audit remain unverified. Residential coverage is published 2026 context. Use the Toronto presentation URL to start the six-step public litter demo, (Harbor City was later removed in M20.)
+
+## M20 · Toronto-only application
+
+Remove the fictional Harbor City and make the Toronto Pilot the only map. Accept when the app opens on Toronto with no environment selector, a failed dataset load can be retried, and every unit and browser test runs on the Toronto dataset.
+
+- Status: DONE (2026-12-05).
+- Changes: removed `createCity` and the procedural generator, the dataset selector and `?city=` parameter, and Harbor-only rendering. Added `GeographicCity`, the startup loader screen with **Try again**, the Riverside demand event as the only scenario event, and the shared test fixture `src/test-fixtures/toronto.ts`. The preferences key `wastewise.preferences.toronto.v1` is kept so earlier saved settings load.
+- Results: `npm run check` passed with typecheck, lint, 53/53 unit tests in 15 files, and a production build. `npx playwright test` passed 27/27 Chromium cases.
+- Known issues: none new. The limitations in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) still apply.

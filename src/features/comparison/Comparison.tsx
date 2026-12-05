@@ -3,8 +3,8 @@ import { ChartNoAxesCombined, Download, Equal, FlaskConical, Gauge, Play, Sparkl
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
-import { cityDemandEvent, DAY_MINUTES, FESTIVAL } from '../../domain/config'
-import type { ComparisonResult, DemandEvent, DistrictKind, SustainabilityMetrics } from '../../domain/model'
+import { DAY_MINUTES, TORONTO_EVENT } from '../../domain/config'
+import type { ComparisonResult, DemandEvent, SustainabilityMetrics } from '../../domain/model'
 import type { ComparisonProps } from '../../domain/views'
 import { Badge, Empty, PageHeading, PanelHeading, formatClock, formatNumber, formatPrecise } from '../overview/analytics-ui'
 import { comparisonMetrics, comparisonCsv, comparisonFileName, type MetricDefinition } from './comparisonMetrics'
@@ -13,9 +13,6 @@ import './comparison.css'
 const traditionalColor = '#8ca6bf'
 const adaptiveColor = '#34d399'
 const tooltipStyle = { backgroundColor: '#12212b', borderColor: '#385065', color: '#f1f5f9', borderRadius: 8 }
-const districts: Record<DistrictKind, string> = {
-  recreational: 'Recreational', residential: 'Residential', commercial: 'Commercial', downtown: 'Downtown', industrial: 'Industrial',
-}
 
 function metricValue(metric: MetricDefinition, value: number | undefined) {
   if (value === undefined) return 'N/A'
@@ -57,10 +54,7 @@ export default function Comparison({ city, config, configure, result, running, r
   const metrics = comparisonMetrics(result)
   const chartMetric = metrics.find((metric) => metric.key === metricKey) ?? metrics[0]
   const displayedKey = chartMetric.key
-  const eventDefault = city ? cityDemandEvent(city) : FESTIVAL
-  const event = config.events.find((candidate) => candidate.id === eventDefault.id)
-  const geographic = city?.metadata !== undefined
-  const districtOptions = geographic ? city.districts.map(({ id, name }) => [id, name] as const) : Object.entries(districts)
+  const event = config.events.find((candidate) => candidate.id === TORONTO_EVENT.id)
   const series = useMemo(() => {
     if (!result) return []
     const byMinute = new Map<number, { minute: number; adaptive?: number; traditional?: number }>()
@@ -76,12 +70,12 @@ export default function Comparison({ city, config, configure, result, running, r
   function configureEvent(updated: DemandEvent) {
     configure({ ...config, events: config.events.map((candidate) => candidate.id === updated.id ? updated : candidate) })
   }
-  function selectScenario(hasFestival: boolean) {
-    const otherEvents = config.events.filter((candidate) => candidate.id !== eventDefault.id)
+  function selectScenario(withEvent: boolean) {
+    const otherEvents = config.events.filter((candidate) => candidate.id !== TORONTO_EVENT.id)
     configure({
       ...config,
-      name: hasFestival ? eventDefault.name : 'Standard operations',
-      events: hasFestival ? [...otherEvents, event ?? eventDefault] : otherEvents,
+      name: withEvent ? TORONTO_EVENT.name : 'Standard operations',
+      events: withEvent ? [...otherEvents, event ?? TORONTO_EVENT] : otherEvents,
     })
   }
 
@@ -90,15 +84,13 @@ export default function Comparison({ city, config, configure, result, running, r
       action={<Badge tone="accent"><FlaskConical size={13} /> Paired simulation</Badge>} />
 
     <section className="analytics-panel analytics-panel-content comparison-config">
-      <PanelHeading title="Comparison setup" description={geographic
-        ? `Both policies share the directed road network, initial fill, fleet, and public litter service requirements. ${formatClock(config.dispatchMinuteOfDay)} Toronto time is modeled.`
-        : `Both strategies share initial fill, fleet, road network, and a daily ${formatClock(config.dispatchMinuteOfDay)} dispatch window.`} />
+      <PanelHeading title="Comparison setup" description={`Both policies share the directed road network, initial fill, fleet, and public litter service requirements. ${formatClock(config.dispatchMinuteOfDay)} Toronto time is modeled.`} />
       <div className="comparison-controls">
         <label className="analytics-label">Comparison scenario
-          <select className="analytics-select" value={event ? 'festival' : 'standard'} disabled={running}
-            onChange={(change) => selectScenario(change.target.value === 'festival')}>
+          <select className="analytics-select" value={event ? 'event' : 'standard'} disabled={running}
+            onChange={(change) => selectScenario(change.target.value === 'event')}>
             <option value="standard">Standard operations</option>
-            <option value="festival">{eventDefault.name}</option>
+            <option value="event">{TORONTO_EVENT.name}</option>
           </select>
         </label>
         <label className="analytics-label">Comparison duration
@@ -114,16 +106,16 @@ export default function Comparison({ city, config, configure, result, running, r
         </button>
       </div>
       {event && <fieldset className="comparison-event" disabled={running}>
-        <legend><Sparkles size={14} /> {geographic ? 'Modeled event demand' : 'Festival demand'}</legend>
-        <label className="analytics-label">{geographic ? 'Event district' : 'Festival district'}
+        <legend><Sparkles size={14} /> Modeled event demand</legend>
+        <label className="analytics-label">Event district
           <select className="analytics-select" value={event.districtId} onChange={(change) => {
-            const districtId = Object.keys(districts).find((id): id is DistrictKind => id === change.target.value && id in districts)
-            if (districtId) configureEvent({ ...event, districtId })
+            const district = city.districts.find(({ id }) => id === change.target.value)
+            if (district) configureEvent({ ...event, districtId: district.id })
           }}>
-            {districtOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            {city.districts.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <label className="analytics-label">{geographic ? 'Event starts on day 1' : 'Festival starts on day 1'}
+        <label className="analytics-label">Event starts on day 1
           <input className="analytics-input" type="time" step={900} value={formatClock(event.startMinute)}
             onChange={(change) => {
               const [hours, minutes] = change.target.value.split(':').map(Number)
@@ -133,9 +125,9 @@ export default function Comparison({ city, config, configure, result, running, r
               })
             }} />
         </label>
-        <label className="analytics-label">{geographic ? 'Event duration' : 'Festival duration'} <span className="comparison-field-value">{formatNumber((event.endMinute - event.startMinute) / 60)} h</span>
+        <label className="analytics-label">Event duration <span className="comparison-field-value">{formatNumber((event.endMinute - event.startMinute) / 60)} h</span>
           <input className="comparison-range" type="range" min={1} max={48} step={1}
-            aria-label={geographic ? 'Event duration' : 'Festival duration'} aria-valuetext={`${(event.endMinute - event.startMinute) / 60} hours`}
+            aria-label="Event duration" aria-valuetext={`${(event.endMinute - event.startMinute) / 60} hours`}
             value={(event.endMinute - event.startMinute) / 60}
             onChange={(change) => configureEvent({ ...event, endMinute: event.startMinute + 60 * change.target.valueAsNumber })} />
         </label>

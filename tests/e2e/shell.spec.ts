@@ -33,24 +33,24 @@ test('supports keyboard navigation and browser history on desktop', async ({ pag
   await expect(comparison).toHaveAttribute('aria-current', 'page')
 })
 
-test('derives the overview from the generated city and virtual clock', async ({ page }) => {
+test('derives the overview from the Toronto pilot and virtual clock', async ({ page }) => {
   await page.goto('/')
 
   const overview = page.getByRole('region', { name: 'Overview', exact: true })
-  const smartBins = overview.getByRole('article').filter({ hasText: 'Smart bins' })
+  const targets = overview.getByRole('article').filter({ hasText: 'Modeled targets' })
   const districts = overview.getByRole('progressbar', { name: /average fill$/ })
 
   await expect(overview.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
-  await expect(overview.getByText(/Harbor City · 5 districts/)).toBeVisible()
-  await expect(smartBins.getByText('100', { exact: true })).toBeVisible()
+  await expect(overview.getByText('Toronto Pilot · Riverside–Leslieville', { exact: true })).toBeVisible()
+  await expect(targets.getByText('94', { exact: true })).toBeVisible()
   await expect(page.getByText('Simulated data', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('Day 1, 00:00')).toBeVisible()
-  await expect(districts).toHaveCount(5)
+  await expect(page.getByLabel('2026-11-30, 00:00 Toronto time')).toBeVisible()
+  await expect(districts).toHaveCount(1)
   const districtFill = () => districts.evaluateAll((bars) => bars.map((bar) => (bar as HTMLProgressElement).value))
   const initialFill = await districtFill()
 
   await page.getByRole('button', { name: 'Step simulation one hour' }).click()
-  await expect(page.getByLabel('Day 1, 01:00')).toBeVisible()
+  await expect(page.getByLabel('2026-11-30, 01:00 Toronto time')).toBeVisible()
   await expect.poll(districtFill).not.toEqual(initialFill)
   await expect(overview.getByText(/L generated across the city/)).toBeVisible()
 })

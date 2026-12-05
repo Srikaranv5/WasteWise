@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { TRUCK_COLORS, TRUCK_IDS } from '../../domain/config'
 import { fillColor, fillFraction } from '../../domain/geometry'
-import type { City, Point, SimulationSnapshot, TruckRoute } from '../../domain/model'
+import type { GeographicCity, Point, SimulationSnapshot, TruckRoute } from '../../domain/model'
 import { roadPoints, routePoints } from '../city2d/mapPresentation'
 
 interface PreviewProps {
-  city: City
+  city: GeographicCity
   snapshot: SimulationSnapshot
   routes?: readonly TruckRoute[]
   selectedBinId?: string | null
@@ -121,11 +121,10 @@ export default function CityPreview({ city, snapshot, routes, selectedBinId, fla
       frame.lineJoin = 'round'
       for (const edge of city.edges) {
         const geometry = roadPoints(edge, nodes)
-        line(geometry, '#12202b', city.metadata ? 2 : flat ? 4 : 5)
+        line(geometry, '#12202b', 2)
         line(geometry, '#3b5260', 1)
       }
 
-      for (const tree of city.trees) circle(tree, flat ? 1.2 : 2.3, '#35645d')
       const buildings = [...city.buildings].sort((first, second) => (
         project(first.position)[1] - project(second.position)[1]
       ))
@@ -167,7 +166,7 @@ export default function CityPreview({ city, snapshot, routes, selectedBinId, fla
         if (isSelected) circle(bin.position, radius + 3, '#ffffff00', '#f1f5f9')
       }
 
-      const depot = city.metadata?.facility.position ?? nodes.get(city.depotNodeId)?.position
+      const depot = city.metadata.facility.position
       if (depot) {
         const [x, y] = project(depot)
         polygon([[x, y - 7], [x + 7, y], [x, y + 7], [x - 7, y]], '#defff5', '#234438')
@@ -185,6 +184,6 @@ export default function CityPreview({ city, snapshot, routes, selectedBinId, fla
     ref={canvas}
     className="analytics-city-canvas"
     role="img"
-    aria-label={flat ? 'City roads and selected collection routes' : `${city.name} isometric overview with ${city.metadata ? 'documented receptacles and modeled depot' : 'smart bins and depot'}`}
+    aria-label={flat ? 'City roads and selected collection routes' : `${city.name} isometric overview with documented receptacles and modeled depot`}
   />
 }

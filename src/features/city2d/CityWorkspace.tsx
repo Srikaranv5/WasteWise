@@ -72,8 +72,8 @@ function BinDetails({ bin, data }: { bin: BinSpec; data: CityWorkspaceProps }) {
   const district = data.city.districts.find((item) => item.id === bin.districtId)
   const fraction = fillFraction(state?.fillL ?? 0, bin.capacityL)
   const details = bin.metadata
-  const site = data.city.metadata?.sources.find((source) => source.id === details?.sourceId)
-  const profile = data.city.metadata?.collection
+  const site = data.city.metadata.sources.find((source) => source.id === details?.sourceId)
+  const profile = data.city.metadata.collection
   const collection = data.run.events.filter(
     (event): event is Extract<SimulationEvent, { type: 'collection' }> =>
       event.type === 'collection' && event.binId === bin.id,
@@ -206,7 +206,7 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
   const [layers, setLayers] = useState(DEFAULT_MAP_LAYERS)
   const [topDown, setTopDown] = useState(false)
   const [lowQuality, setLowQuality] = useState(false)
-  const geographic = city.metadata
+  const { metadata } = city
   const reducedMotion = useReducedCityMotion()
   const nodes = useMemo(() => new Map(city.nodes.map((node) => [node.id, node])), [city.nodes])
   const markers = useMemo(() => getBinMarkers(city, run, filters, data.forecasts), [city, run, filters, data.forecasts])
@@ -224,14 +224,14 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
     timeline?.id ?? city.id, minute, playing && !reducedMotion, replayActive ? 2.5 * replay.speed : 30 * liveSpeed,
   )
   const routes = useMemo<readonly RouteOverlay[]>(() => {
-    const recorded = timeline ? [timeline.route] : geographic ? completed.map(({ route }) => route) : []
+    const recorded = timeline ? [timeline.route] : completed.map(({ route }) => route)
     const planned = !timeline && layers.planned ? (plan?.routes ?? []).filter((route) => !recorded.includes(route)) : []
     return [...(layers.completed ? recorded : []).map((route) => ({ route, kind: 'completed' as const })),
       ...planned.map((route) => ({ route, kind: 'planned' as const }))].map(({ route, kind }) => ({
         truckId: route.truckId, kind, points: routePoints(city, route.pathNodeIds, nodes), color: truckColor(route.truckId),
         emphasized: (!selectedTruckId || selectedTruckId === route.truckId) && (kind === 'planned' || !!timeline),
       })).sort((first, second) => Number(first.emphasized) - Number(second.emphasized))
-  }, [timeline, plan, nodes, selectedTruckId, city, layers, geographic, completed])
+  }, [timeline, plan, nodes, selectedTruckId, city, layers, completed])
   const trucks = useMemo<readonly TruckMarker[]>(() => {
     const depot = nodes.get(city.depotNodeId)?.position ?? city.bounds.min
     if (timeline) return [{
@@ -241,10 +241,9 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
       id, color: truckColor(id), selected: id === selectedTruckId,
       timeline: liveTimeline(run, id, visualLatencyMinutes),
       // Stationary fleet shares the depot. Offset its parking markers to make each truck selectable.
-      parked: geographic ? { x: depot.x + (index - 1) * 0.008, y: depot.y }
-        : { x: depot.x + 0.067 + index * 0.06, y: depot.y - 0.07 },
+      parked: { x: depot.x + (index - 1) * 0.008, y: depot.y },
     }))
-  }, [city, nodes, run, selectedTruckId, timeline, visualLatencyMinutes, geographic])
+  }, [city, nodes, run, selectedTruckId, timeline, visualLatencyMinutes])
   const scene: MapSceneProps = {
     city, nodes, markers: visibleMarkers, selectedBinId, onSelectBin: selectBin, onSelectTruck: selectTruck,
     routes, trucks, resetCount, animated: playing && !reducedMotion, reducedMotion, readClock, layers, topDown, lowQuality,
@@ -260,10 +259,9 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
     <div className="ww-city">
       <header className="ww-city-heading">
         <div>
-          <div className="ww-city-caption"><Layers3 size={15} /> {geographic ? geographic.regionName : 'Simulated city'}</div>
+          <div className="ww-city-caption"><Layers3 size={15} /> {metadata.regionName}</div>
           <h1>Digital Twin</h1>
-          <p>{geographic ? 'Inspect documented receptacles, public service areas, and simulated collection routes.'
-            : 'Inspect bins, districts and collection routes in the simulated city.'}</p>
+          <p>Inspect documented receptacles, public service areas, and simulated collection routes.</p>
         </div>
         <div className="ww-city-mode" aria-label="City view">
           <button type="button" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}><MapIcon size={16} /> 2D Map</button>
@@ -288,7 +286,7 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
               </button>
             </div>
           </div>
-          {geographic && <details className="ww-map-layers">
+          <details className="ww-map-layers">
             <summary>Map layers and display</summary>
             <div>
               {Object.entries(GEOGRAPHIC_LAYERS).map(([key, label]) => <label key={key}>
@@ -301,12 +299,12 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
                 <label><input type="checkbox" checked={lowQuality} onChange={(event) => setLowQuality(event.target.checked)} />Low graphics quality</label>
               </>}
             </div>
-          </details>}
+          </details>
           <div className="ww-city-map-stage" aria-label={mode === '3d' ? '3D city view' : '2D city map'} role="region">
             {mode === '2d' ? <Map2D {...scene} /> : <ThreeView scene={scene} />}
-            {geographic && <div className="ww-map-attribution">
-              <a href={geographic.sources[0]?.licenceUrl} target="_blank" rel="noreferrer">{geographic.sources[0]?.attribution}</a>
-            </div>}
+            <div className="ww-map-attribution">
+              <a href={metadata.sources[0]?.licenceUrl} target="_blank" rel="noreferrer">{metadata.sources[0]?.attribution}</a>
+            </div>
           </div>
           <div className="ww-city-legend" aria-label={layers.frequency ? 'Collection frequency legend' : layers.forecast ? 'Forecast risk legend' : 'Bin fill legend'}>
             <span>{layers.frequency ? 'Days serviced/week' : layers.forecast ? 'Simulated forecast risk' : 'Bin fill'}</span>
@@ -333,7 +331,7 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
         <aside className="ww-city-drawer" aria-label="Bin explorer">
           <div className="ww-city-panel-heading"><h2>Bin explorer</h2><span>{markers.length} / {city.bins.length}</span></div>
           <div className="ww-city-filters">
-            <div className="ww-city-search"><Search size={16} /><input type="search" aria-label="Search bins" placeholder={geographic ? 'Search ID or street…' : 'Search bins…'} value={filters.search}
+            <div className="ww-city-search"><Search size={16} /><input type="search" aria-label="Search bins" placeholder="Search ID or street…" value={filters.search}
               onChange={(event) => updateFilters({ search: event.currentTarget.value })} /></div>
             <label>District<select aria-label="District" value={filters.district} onChange={(event) => {
               const selected = city.districts.find((district) => district.id === event.currentTarget.value)
@@ -361,7 +359,7 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
                 <option value="critical">90% and up</option>
               </select></label>
             </div>
-            {geographic && <GeographicFilters city={city} filters={filters} updateFilters={updateFilters} />}
+            <GeographicFilters city={city} filters={filters} updateFilters={updateFilters} />
           </div>
           {selectedBin && <BinDetails bin={selectedBin} data={data} />}
           <div className="ww-city-directory">

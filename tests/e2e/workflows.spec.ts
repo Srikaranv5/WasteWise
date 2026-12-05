@@ -4,6 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
 const nav = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true })
 const stepHour = (page: Page) => page.getByRole('button', { name: 'Step simulation one hour' }).click()
+// The live clock reads Toronto local time from the dataset's service start date.
+const clock = (page: Page, date: string, time: string) => page.getByLabel(`${date}, ${time} Toronto time`)
 
 async function stepHours(page: Page, hours: number) {
   for (let hour = 0; hour < hours; hour++) await stepHour(page)
@@ -11,37 +13,37 @@ async function stepHours(page: Page, hours: number) {
 
 test('inspects an overview alert on the map with filters cleared', async ({ page }) => {
   await page.goto('/#twin')
-  await page.getByRole('combobox', { name: 'District' }).selectOption({ label: 'Ironworks' })
-  await expect(page.getByText('20 / 100', { exact: true })).toBeVisible()
+  await page.getByLabel('Search bins').fill('no-such-bin')
+  await expect(page.getByText('0 / 94', { exact: true })).toBeVisible()
   await nav(page, 'Overview').click()
   const alert = page.getByRole('region', { name: 'Overview', exact: true })
-    .getByRole('button', { name: /^Inspect BIN-\d{3}$/ }).first()
+    .getByRole('button', { name: /^Inspect LR-\d+$/ }).first()
   const binId = (await alert.getAttribute('aria-label'))?.replace('Inspect ', '') ?? ''
-  expect(binId).toMatch(/^BIN-\d{3}$/)
+  expect(binId).toMatch(/^LR-\d+$/)
   await alert.click()
   await expect(page.getByRole('heading', { name: 'Digital Twin' })).toBeVisible()
   await expect(page.getByRole('heading', { name: binId, exact: true })).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'District' })).toHaveValue('all')
-  await expect(page.getByText('100 / 100', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Search bins')).toHaveValue('')
+  await expect(page.getByText('94 / 94', { exact: true })).toBeVisible()
 })
 
 test('filters, searches, and clears the bin explorer', async ({ page }) => {
   await page.goto('/#twin')
   await page.getByRole('button', { name: '2D Map', exact: true }).click()
   const count = page.locator('.ww-city-panel-heading span')
-  await expect(count).toHaveText('100 / 100')
-  await page.getByRole('combobox', { name: 'District' }).selectOption({ label: 'Harbor Park' })
-  await expect(count).toHaveText('20 / 100')
+  await expect(count).toHaveText('94 / 94')
+  await page.getByRole('combobox', { name: 'District' }).selectOption({ label: 'Riverside–Leslieville' })
+  await expect(count).toHaveText('94 / 94')
   await page.getByRole('combobox', { name: 'Fill level' }).selectOption('critical')
   const critical = Number((await count.textContent())?.split(' / ')[0])
-  expect(critical).toBeLessThanOrEqual(20)
+  expect(critical).toBeLessThan(94)
   for (const label of await page.getByRole('list', { name: 'Matching bins' }).getByRole('button').allTextContents()) {
     expect(Number(label.match(/(\d+)%/)?.[1])).toBeGreaterThanOrEqual(90)
   }
   await page.getByLabel('Search bins').fill('no-such-bin')
   await expect(page.getByText('No bins match these filters.')).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(count).toHaveText('100 / 100')
+  await expect(count).toHaveText('94 / 94')
   await page.getByRole('combobox', { name: 'Highlight truck route' }).selectOption('TRK-02')
   await expect(page.getByRole('combobox', { name: 'Highlight truck route' })).toHaveValue('TRK-02')
 })
@@ -52,14 +54,15 @@ test('walks a route preview into the map and replays a completed shift', async (
   await page.getByRole('button', { name: 'Preview routes' }).click()
   await page.getByRole('button', { name: /^TRK-02/ }).click()
   await expect(page.getByRole('heading', { name: 'TRK-02 itinerary' })).toBeVisible()
-  const stop = page.getByRole('button', { name: /^Inspect stop BIN-\d{3}$/ }).first()
+  const stop = page.getByRole('button', { name: /^Inspect stop LR-\d+$/ }).first()
   const binId = (await stop.getAttribute('aria-label'))?.replace('Inspect stop ', '') ?? ''
   await stop.click()
   await expect(page.getByRole('heading', { name: binId, exact: true })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Highlight truck route' })).toHaveValue('TRK-02')
 
-  await stepHours(page, 17)
-  await expect(page.getByLabel('Day 1, 17:00')).toBeVisible()
+  // The first modeled shift leaves at 20:00. TRK-02 is back by 21:08.
+  await stepHours(page, 22)
+  await expect(clock(page, '2026-11-30', '22:00')).toBeVisible()
   await nav(page, 'Route Optimizer').click()
   await expect(page.getByText('Ready to preview a route')).toBeVisible()
   await page.getByRole('button', { name: /^Replay route TRK-/ }).first().click()
@@ -78,7 +81,7 @@ test('runs live play at the highest speed and pauses cleanly', async ({ page }) 
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('8')
   await page.getByRole('button', { name: 'Play simulation' }).click()
   await expect(page.getByText('Running', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('Day 1, 00:00')).toHaveCount(0, { timeout: 5_000 })
+  await expect(clock(page, '2026-11-30', '00:00')).toHaveCount(0, { timeout: 5_000 })
   await page.getByRole('button', { name: 'Pause simulation' }).click()
   await expect(page.getByText('Paused', { exact: true })).toBeVisible()
   const paused = await page.getByRole('timer').getAttribute('aria-label')
@@ -130,10 +133,10 @@ test('names invalid settings without changing the live run', async ({ page }) =>
   await expect(page.getByRole('alert')).toHaveText('Enter a value within the range shown for Truck capacity.')
   await expect(capacity).toHaveAttribute('aria-invalid', 'true')
   await expect(capacity).toBeFocused()
-  await expect(page.getByLabel('Day 1, 01:00')).toBeVisible()
+  await expect(clock(page, '2026-11-30', '01:00')).toBeVisible()
   await capacity.fill('16000')
   await page.getByRole('button', { name: 'Apply assumptions' }).click()
-  await expect(page.getByLabel('Day 1, 00:00')).toBeVisible()
+  await expect(clock(page, '2026-11-30', '00:00')).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -145,12 +148,12 @@ test('keeps saved settings after a full demo and keeps the clock in view', async
   await page.getByRole('button', { name: 'Demo mode' }).click()
   const guide = page.getByRole('region', { name: 'Demo guide' })
   await expect(guide.getByText('Step 1 of 6')).toBeVisible()
-  const steps = ['Open the digital twin', 'Announce the festival', 'Preview adaptive routes', 'Replay a completed shift']
+  const steps = ['Open the digital twin', 'Announce the Riverside event', 'Preview adaptive routes', 'Replay a completed shift']
   for (const [index, label] of steps.entries()) {
     await page.getByRole('button', { name: label }).click()
     await expect(guide.getByText(`Step ${index + 2} of 6`)).toBeVisible()
   }
-  await expect(page.getByLabel('Day 1, 16:00')).toBeInViewport()
+  await expect(clock(page, '2026-12-01', '04:00')).toBeInViewport()
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await page.getByRole('button', { name: 'Compare both strategies' }).click()
   await expect(page.getByRole('rowheader', { name: 'Estimated tailpipe CO₂' })).toBeVisible({ timeout: 15_000 })

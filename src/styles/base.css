@@ -84,6 +84,8 @@ a { color: inherit; }
 .view-message { display: grid; justify-items: center; gap: 10px; margin: 30px auto; padding: 34px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); text-align: center; }
 .view-message h2 { font-size: 18px; font-weight: 650; }
 .view-message p { color: var(--muted); font-size: 13px; }
+.startup-screen { display: grid; min-height: 100vh; place-items: center; padding: 20px; }
+.startup-screen .view-message { width: min(440px, 100%); margin: 0; }
 .app-error { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; border: 1px solid #624449; border-radius: 8px; background: #2d1921; padding: 10px 13px; color: #ffc2c3; font-size: 13px; }
 .app-error button { margin-left: auto; }
 .demo-guide { border: 1px solid #315648; border-radius: 8px; background: #122821; margin-bottom: 17px; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }

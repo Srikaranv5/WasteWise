@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { DEFAULT_ASSUMPTIONS } from '../domain/config'
+import { DEFAULT_ASSUMPTIONS, TORONTO_DEMAND } from '../domain/config'
 import { DEFAULT_PREFERENCES, restorePreferences, savePreferences, STORAGE_KEY } from './persistence'
 
 function memoryStorage() {
@@ -30,8 +30,17 @@ it('recovers from corrupt data, unknown versions, and unavailable storage', () =
 it('restores valid fields and replaces bad settings', () => {
   const { storage, values } = memoryStorage()
   values.set(STORAGE_KEY, JSON.stringify({ version: 1, data: {
-    mode: '2d', speed: -1, scenario: 'festival', livePolicy: 'unknown',
+    mode: '2d', speed: -1, scenario: 'event', livePolicy: 'unknown', dispatchMinuteOfDay: 1_500,
     assumptions: { ...DEFAULT_ASSUMPTIONS, truckSpeedKmh: 0 },
   } }))
-  expect(restorePreferences(storage)).toEqual({ ...DEFAULT_PREFERENCES, mode: '2d', scenario: 'festival' })
+  expect(restorePreferences(storage)).toEqual({ ...DEFAULT_PREFERENCES, mode: '2d', scenario: 'event' })
+})
+
+it('keeps Toronto dispatch and demand settings and ignores the retired Harbor City key', () => {
+  const { storage, values } = memoryStorage()
+  values.set('wastewise.preferences', JSON.stringify({ version: 1, data: { ...DEFAULT_PREFERENCES, speed: 8 } }))
+  expect(restorePreferences(storage)).toEqual(DEFAULT_PREFERENCES)
+  const prefs = { ...DEFAULT_PREFERENCES, dispatchMinuteOfDay: 1_260, demandAssumptions: { ...TORONTO_DEMAND, rateScale: 1.4 } }
+  savePreferences(storage, prefs)
+  expect(restorePreferences(storage)).toEqual(prefs)
 })

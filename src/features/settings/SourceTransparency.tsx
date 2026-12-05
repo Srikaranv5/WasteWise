@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { CATEGORY_LABELS } from '../../domain/config'
-import type { City } from '../../domain/model'
+import type { GeographicCity } from '../../domain/model'
 import { PanelHeading } from '../overview/analytics-ui'
 
-export default function SourceTransparency({ city }: { city: City }) {
+export default function SourceTransparency({ city }: { city: GeographicCity }) {
   const calendars = city.residentialCalendars ?? []
   const [calendarId, selectCalendar] = useState(calendars[0]?.id ?? '')
   const calendar = calendars.find(({ id }) => id === calendarId)
   const data = city.metadata
-  if (!data) return null
   return <section className="analytics-panel analytics-panel-content source-transparency" aria-label="Dataset transparency">
     <PanelHeading title="Toronto data and methodology" description={`${data.regionName} · Snapshot ${data.importedAt} · Dataset v${data.version}`} />
     <dl className="settings-calculations">

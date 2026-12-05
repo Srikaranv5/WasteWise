@@ -1,15 +1,15 @@
 # WasteWise · 3:30 demonstration
 
-Start the production build with `run.bat preview` (or `npm run build` then `npm run preview`) and open it in Chrome. Start on Overview. Click **Demo mode** to restore the same city, clock, settings, and starting fill levels. The guide bar at the top shows "Step N of 6", and its button advances the tour in this order: **Open the digital twin**, **Announce the festival**, **Preview adaptive routes**, **Replay a completed shift**, **Compare both strategies**, **Finish demo**. Open the page once before the presentation so the browser can initialize the graphics layer; every workspace and the 3D scene preload in the background about a second after the page opens.
+Start the production build with `run.bat preview` (or `npm run build` then `npm run preview`) and open it in Chrome. Start on Overview. Click **Demo mode** to restore the same city, clock, settings, and starting fill levels. The guide bar at the top shows "Step N of 6", and its button advances the tour in this order: **Open the digital twin**, **Announce the Riverside event**, **Preview adaptive routes**, **Replay a completed shift**, **Compare both strategies**, **Finish demo**. Open the page once before the presentation so the browser can initialize the graphics layer; every workspace and the 3D scene preload in the background about a second after the page opens.
 
 The demo is a sandbox. It runs on default settings and saves nothing, so a presenter's own saved settings come back on the next reload. **Finish demo** and the close button hide the guide and leave the current results on screen. **Reset simulation** during the demo restarts the tour from step 1.
 
 | Time | On screen | What to say |
 | --- | --- | --- |
 | 0:00–0:25 | Overview, initial alert list | “A fixed waste route serves bins whether they need collection or not. WasteWise tests when a city can skip low-value stops while keeping service reliable.” |
-| 0:25–0:50 | City overview, district and fleet metrics | “These are 100 simulated bins across five fictional districts. This is one operating model with a shared clock and three trucks.” |
+| 0:25–0:50 | City overview and fleet metrics | “These are 94 documented public litter locations in Riverside–Leslieville on real Toronto streets. Fill and collection are simulated, with a shared clock and three trucks.” |
 | 0:50–1:25 | Open the digital twin. Orbit, zoom, and inspect a bin. | “Current volume, capacity, and recent generation determine the forecast. The color and forecast follow the same bin on both maps.” |
-| 1:25–1:55 | Announce the festival. Inspect the highlighted park bin. | “An announced festival raises demand in the park district. The forecast uses that announcement plus recent observations. It cannot see tomorrow’s random demand.” |
+| 1:25–1:55 | Announce the Riverside event. Inspect a highlighted receptacle. | “An announced event raises demand across the pilot area. The forecast uses that announcement plus recent observations. It cannot see tomorrow’s random demand.” |
 | 1:55–2:30 | Preview adaptive routes, inspect reservations, then replay a completed shift. | “The optimizer finds road paths, fits each truck’s capacity and shift, and improves the order. This replay follows recorded travel and service. It changes no collection figures.” |
 | 2:30–3:05 | Compare both strategies. Read the actual results from the page. | “Both policies receive the same demand, bins, fleet, and dispatch calendar. This run estimates [read distance or emissions change] while [read overflow outcome].” |
 | 3:05–3:30 | Settings or comparison result. | “A municipal pilot would start with one district, matched control shifts, read-only sensor ingestion, and dispatcher review. A subscription could cover fleet and district scale after a pilot validates results.” |
@@ -27,12 +27,12 @@ If WebGL is unavailable, show the same view and truck replay on the 2D map. Use 
 - **What makes WasteWise different?** The system links forecasts to multi-truck dispatch, recorded movement, and a controlled experiment that exposes service trade-offs.
 - **How could a municipality deploy it?** Begin with a single district, a dispatcher approval step, and independent observation of overflow and route activity. Use historical shifts and matched districts to calibrate policy thresholds.
 - **What would physical sensors require?** A bin registry, sensor-to-bin mapping, calibration to volume, timestamps and quality flags, authenticated telemetry, connectivity monitoring, and reliable fallback when readings go missing.
-- **What are the limits?** The city, demand, fuel rate, and costs are illustrative. The MVP models fixed dispatch times, simplified vehicles, and no real traffic or disposal unloading. Results support policy exploration and require pilot data before operational use.
+- **What are the limits?** The streets and receptacle locations are real; demand, fuel rate, and costs are illustrative. The MVP models fixed dispatch times, simplified vehicles, and no real traffic or disposal unloading. Results support policy exploration and require pilot data before operational use.
 
 
 ## Toronto pilot walkthrough
 
-Serve the production build locally and open `http://127.0.0.1:4173/?city=toronto`. Confirm the environment label says **Real-world geography · Simulated waste operations**, then start **Demo mode**. Switch to **2D Map** if 3D is unavailable or slow on the presentation device. Harbor City remains selectable as a backup.
+Serve the production build locally and open `http://127.0.0.1:4173/`. Confirm the environment label says **Real-world geography · Simulated waste operations**, then start **Demo mode**. Switch to **2D Map** if 3D is unavailable or slow on the presentation device.
 
 | Time | On screen and talking point |
 | --- | --- |

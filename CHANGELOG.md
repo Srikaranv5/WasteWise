@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 · 2026-12-05
+
+Toronto is now the only map (M20). All results are simulated.
+
+### Changed
+- The app opens directly on the Toronto Pilot (Riverside–Leslieville). It shows a loading screen while the bundled dataset loads, and an error with **Try again** if it cannot load.
+- The scenario event is the Riverside demand event. Demo step 2 is **Announce the Riverside event**.
+- Unit and browser tests run on the Toronto dataset.
+
+### Removed
+- Fictional Harbor City, the procedural `createCity` generator, the city environment selector, and the `?city=` parameter.
+
 ## 1.0.0 · 2026-12-05
 
 First complete release. Milestones M00–M18 are done; M19 (Toronto pilot district) is planned. All results are simulated.

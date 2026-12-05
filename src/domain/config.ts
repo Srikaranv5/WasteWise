@@ -1,6 +1,5 @@
-import type { City, DemandAssumptions, DemandEvent, OperatingAssumptions, ScenarioConfig, TruckSpec, WasteCategory } from './model'
+import type { DemandAssumptions, DemandEvent, OperatingAssumptions, ScenarioConfig, TruckSpec, WasteCategory } from './model'
 
-export const DEFAULT_CITY_SEED = 47031
 export const DAY_MINUTES = 1_440
 export const DEFAULT_ASSUMPTIONS: OperatingAssumptions = {
   fuelLPerKm: 0.42, emissionsKgPerL: 2.68, fuelPricePerL: 1.58, laborCostPerHour: 42,
@@ -9,10 +8,6 @@ export const DEFAULT_ASSUMPTIONS: OperatingAssumptions = {
 export const DEFAULT_SCENARIO: ScenarioConfig = {
   name: 'Standard operations', demandSeed: 71037, durationDays: 7, dispatchMinuteOfDay: 480,
   forecastHorizonHours: 24, collectionThreshold: 0.75, events: [], assumptions: DEFAULT_ASSUMPTIONS,
-}
-export const FESTIVAL: DemandEvent = {
-  id: 'harbor-festival', name: 'Harbor Festival', districtId: 'recreational',
-  startMinute: 360, endMinute: 1_560, multiplier: 2.8,
 }
 export const TORONTO_DISPATCH_MINUTE = 1_200
 export const TORONTO_DEMAND: DemandAssumptions = {
@@ -23,9 +18,6 @@ export const TORONTO_EVENT: DemandEvent = {
   startMinute: 1_080, endMinute: 1_680, multiplier: 2.8,
 }
 
-export function cityDemandEvent(city: City): DemandEvent {
-  return city.metadata?.datasetId === 'toronto' ? TORONTO_EVENT : FESTIVAL
-}
 export const CATEGORY_LABELS: Record<WasteCategory, string> = {
   general: 'General waste', recycling: 'Recycling', organic: 'Organic waste',
 }

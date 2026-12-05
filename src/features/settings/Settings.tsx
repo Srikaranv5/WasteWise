@@ -29,7 +29,7 @@ const fleetFields: readonly SettingField[] = [
 ]
 const fields = [...costFields, ...fleetFields]
 
-function AssumptionsForm({ assumptions, updateAssumptions, error }: SettingsProps) {
+function AssumptionsForm({ assumptions, updateAssumptions, error }: Pick<SettingsProps, 'assumptions' | 'updateAssumptions' | 'error'>) {
   const [draft, setDraft] = useState(() => Object.fromEntries(fields.map(({ name }) => [name, String(assumptions[name])])))
   const [attempted, setAttempted] = useState(false)
   const values = Object.fromEntries(fields.map(({ name }) => [name, draft[name].trim() === '' ? null : Number(draft[name])]))
@@ -134,21 +134,21 @@ export default function Settings({ assumptions, updateAssumptions, error, city, 
     <AssumptionsForm key={fields.map(({ name }) => assumptions[name]).join('|')}
       assumptions={assumptions} updateAssumptions={updateAssumptions} error={error} />
 
-    {city?.metadata && <section className="analytics-panel analytics-panel-content toronto-assumptions">
+    <section className="analytics-panel analytics-panel-content toronto-assumptions">
       <PanelHeading title="Toronto operating assumptions" description="Applies to both policies. Changes restart the simulated run." />
       <label className="analytics-label">Modeled dispatch time (Toronto)
-        <input className="analytics-input" type="time" value={formatClock(dispatchMinuteOfDay ?? 0)}
+        <input className="analytics-input" type="time" value={formatClock(dispatchMinuteOfDay)}
           onChange={(event) => {
             if (!event.target.value) return
             const [hour, minute] = event.target.value.split(':').map(Number)
-            updateDispatchMinute?.(hour * 60 + minute)
+            updateDispatchMinute(hour * 60 + minute)
           }} />
       </label>
-      {demandAssumptions && updateDemandAssumptions && <DemandSettings key={Object.values(demandAssumptions).join('|')}
-        demandAssumptions={demandAssumptions} updateDemandAssumptions={updateDemandAssumptions} />}
-    </section>}
+      <DemandSettings key={Object.values(demandAssumptions).join('|')}
+        demandAssumptions={demandAssumptions} updateDemandAssumptions={updateDemandAssumptions} />
+    </section>
 
-    {city?.metadata && <SourceTransparency city={city} />}
+    <SourceTransparency city={city} />
 
     <section className="analytics-panel analytics-panel-content">
       <PanelHeading title="Impact calculations" description="Charts and live metrics share these formulas and the same simulation ledger." />
@@ -179,8 +179,7 @@ export default function Settings({ assumptions, updateAssumptions, error, city, 
         </details>
         <details open>
           <summary>Model scope</summary>
-          <p>{city?.metadata ? 'Toronto roads and receptacle locations use municipal records. All operations use modeled assumptions.'
-            : 'Harbor City uses fictional geography and illustrative operating assumptions.'} Estimated costs cover fuel and modeled labor. Tailpipe CO₂ covers modeled fuel combustion.</p>
+          <p>Toronto roads and receptacle locations use municipal records. All operations use modeled assumptions. Estimated costs cover fuel and modeled labor. Tailpipe CO₂ covers modeled fuel combustion.</p>
         </details>
       </div>
     </section>

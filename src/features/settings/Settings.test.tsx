@@ -2,15 +2,23 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { DEFAULT_ASSUMPTIONS } from '../../domain/config'
+import { DEFAULT_ASSUMPTIONS, TORONTO_DEMAND, TORONTO_DISPATCH_MINUTE } from '../../domain/config'
+import type { OperatingAssumptions } from '../../domain/model'
+import { torontoCity } from '../../test-fixtures/toronto'
 import Settings from './Settings'
 
 afterEach(cleanup)
 
+function renderSettings(assumptions: OperatingAssumptions, updateAssumptions: (values: OperatingAssumptions) => void) {
+  return render(<Settings city={torontoCity} assumptions={assumptions} updateAssumptions={updateAssumptions} error={null}
+    dispatchMinuteOfDay={TORONTO_DISPATCH_MINUTE} updateDispatchMinute={vi.fn()}
+    demandAssumptions={TORONTO_DEMAND} updateDemandAssumptions={vi.fn()} />)
+}
+
 it('applies valid operating assumptions and restores default values', () => {
   const updateAssumptions = vi.fn()
   const assumptions = { ...DEFAULT_ASSUMPTIONS, truckCapacityL: 16_000 }
-  render(<Settings assumptions={assumptions} updateAssumptions={updateAssumptions} error={null} />)
+  renderSettings(assumptions, updateAssumptions)
 
   const capacity = screen.getByRole('spinbutton', { name: 'Truck capacity' })
   const apply = screen.getByRole('button', { name: 'Apply assumptions' })
@@ -25,7 +33,7 @@ it('applies valid operating assumptions and restores default values', () => {
 
 it('rejects an invalid truck capacity', () => {
   const updateAssumptions = vi.fn()
-  render(<Settings assumptions={DEFAULT_ASSUMPTIONS} updateAssumptions={updateAssumptions} error={null} />)
+  renderSettings(DEFAULT_ASSUMPTIONS, updateAssumptions)
   const capacity = screen.getByRole('spinbutton', { name: 'Truck capacity' })
   fireEvent.change(capacity, { target: { value: '0' } })
   fireEvent.click(screen.getByRole('button', { name: 'Apply assumptions' }))
@@ -38,7 +46,7 @@ it('rejects an invalid truck capacity', () => {
 
 it('requires whole minutes for service duration', () => {
   const updateAssumptions = vi.fn()
-  render(<Settings assumptions={DEFAULT_ASSUMPTIONS} updateAssumptions={updateAssumptions} error={null} />)
+  renderSettings(DEFAULT_ASSUMPTIONS, updateAssumptions)
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Service duration' }), { target: { value: '2.5' } })
   fireEvent.click(screen.getByRole('button', { name: 'Apply assumptions' }))
   expect(updateAssumptions).not.toHaveBeenCalled()

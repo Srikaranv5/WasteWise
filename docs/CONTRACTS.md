@@ -2,10 +2,11 @@
 
 The source of truth is [domain/model.ts](../src/domain/model.ts). All persisted values are JSON-safe. Forecasts with no finite time until full use null. Public run data is immutable.
 
+The app runs on `GeographicCity` (`City` with required `metadata`). `loadTorontoCity(): Promise<GeographicCity>` in `state/cityDatasets.ts` loads it, and `createOperationsStore(engine, city, storage)` builds the store for that city. The engine accepts any valid `City`, with or without metadata.
+
 ## Public engine interface
 
 ```ts
-createCity(seed: number): City
 createDemandTape(city: City, scenario: ScenarioConfig): DemandTape
 forecastBins(snapshot: SimulationSnapshot, city: City, config: ScenarioConfig): Readonly<Record<string, Forecast>>
 planRoutes(city: City, snapshot: SimulationSnapshot, forecasts: Readonly<Record<string, Forecast>>, config: ScenarioConfig, policy: Policy): RoutePlan
@@ -31,11 +32,11 @@ Volume is measured in liters, rates in liters per hour, time until full in hours
 
 ## M19 dataset and scheduling contracts
 
-The M19 specification authorizes these additive contracts. Integration owns `domain/datasets.ts`, `domain/model.ts`, and the data loader. `createCity(seed)` remains the procedural provider. Geographic data passes `validateGeographicCity` before the application installs it. The engine receives one `City` from either source and uses the same forecast, routing, and simulation APIs.
+The M19 specification authorizes these additive contracts. Integration owns `domain/datasets.ts`, `domain/model.ts`, and the data loader. Geographic data passes `validateGeographicCity` before the application installs it. The engine uses the same forecast, routing, and simulation APIs for every `City`. M20 removed the procedural `createCity(seed)` provider.
 
 - `City.metadata`, `City.areas`, and `City.residentialCalendars` are optional. Geographic metadata identifies dataset version, bounds, projection, sources, facility, coverage, and the service profile. Bin metadata carries provenance, its original coordinate and separate road access, and published frequency when matched.
 - `RoadEdge.directed` defaults to `false`. Geographic `geometry` follows `from` to `to` and includes both nodes. A reverse arc exists for undirected edges only. Distance is the sum of the polyline lengths. The path cache belongs to the city object and reverses cached paths only on wholly bidirectional graphs.
-- `ScenarioConfig.collectionSchedule` optionally selects a modeled public litter profile or a dated residential calendar. Geographic datasets supply a default profile. The legacy `dispatchMinuteOfDay` remains the procedural dispatch time and supplies the modeled local dispatch time when a geographic calendar has no published time.
+- `ScenarioConfig.collectionSchedule` optionally selects a modeled public litter profile or a dated residential calendar. Geographic datasets supply a default profile. `dispatchMinuteOfDay` is the daily dispatch time for cities without a calendar and supplies the modeled local dispatch time when a geographic calendar has no published time.
 - The planner records required and unassigned urgent bin IDs for scheduled profiles. The simulation records missed service at the dispatch deadline after applying due arrivals and service tasks. Comparison metrics expose the counts for scheduled profiles. Existing metrics and ledger balance retain their meaning.
-- Geographic travel rounds once per stop-to-stop leg. Intermediate travel segments can end at fractional elapsed minutes and carry directed road geometry. Arrival, service, and completion remain ordered and reproducible. Harbor City retains per-edge whole-minute timing.
+- Geographic travel rounds once per stop-to-stop leg. Intermediate travel segments can end at fractional elapsed minutes and carry directed road geometry. Arrival, service, and completion remain ordered and reproducible. Cities without geographic metadata keep per-edge whole-minute timing.
 - Toronto demand assumptions configure simulated starting fill, rate, hourly variation, and weekends. State applies a modeled bin capacity to the active city before creating either run. Both views and policies read that same modeled capacity and geometry.

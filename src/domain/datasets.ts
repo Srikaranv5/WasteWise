@@ -1,8 +1,8 @@
 import type { Point, WasteCategory } from './model'
 
-export type DatasetId = 'harbor' | 'toronto'
+export type DatasetId = 'toronto'
 export type ServiceProfile = 'public-litter' | 'residential-curbside'
-export type LocationProvenance = 'municipal-record' | 'openstreetmap-record' | 'estimated' | 'procedural'
+export type LocationProvenance = 'municipal-record' | 'openstreetmap-record' | 'estimated'
 export type PolygonRings = readonly (readonly Point[])[]
 
 export interface SourceReference {

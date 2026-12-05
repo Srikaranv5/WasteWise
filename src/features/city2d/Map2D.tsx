@@ -123,18 +123,9 @@ function TruckMarkers({ trucks, nodes, readClock, animated, onSelectTruck }: Map
 export default function Map2D(props: MapSceneProps) {
   const { city, nodes, markers, selectedBinId, onSelectBin, routes, resetCount, layers } = props
   const depot = nodes.get(city.depotNodeId)?.position
-  const facility = city.metadata?.facility
+  const facility = city.metadata.facility
   const selectedAccess = markers.find(({ spec }) => spec.id === selectedBinId)?.spec.metadata?.roadAccessPosition
   const roads = useMemo(() => city.edges.map((edge) => roadPoints(edge, nodes).map(toLeaflet)), [city.edges, nodes])
-  const buildings = useMemo(() => city.metadata ? [] : city.buildings.map((building) => {
-    const { x, y } = building.position
-    const halfWidth = building.widthKm / 2
-    const halfDepth = building.depthKm / 2
-    return [
-      toLeaflet({ x: x - halfWidth, y: y - halfDepth }),
-      toLeaflet({ x: x + halfWidth, y: y + halfDepth }),
-    ]
-  }), [city])
   const districtLabels = useMemo(() => city.districts.map((district) => {
     const label = document.createElement('span')
     label.textContent = district.name
@@ -153,7 +144,7 @@ export default function Map2D(props: MapSceneProps) {
       zoomSnap={0.25}
       zoomDelta={0.75}
       attributionControl={false}
-      preferCanvas={!!city.metadata}
+      preferCanvas
       boxZoom
       fadeAnimation={!props.reducedMotion}
       zoomAnimation={!props.reducedMotion}
@@ -161,7 +152,7 @@ export default function Map2D(props: MapSceneProps) {
     >
       <AutoFrame city={city} resetCount={resetCount} />
       <Rectangle bounds={bounds} interactive={false} pathOptions={{ color: '#355164', weight: 1, fillColor: '#0e1b24', fillOpacity: 0.88 }} />
-      {city.metadata && <GeographicLayers city={city} nodes={nodes} layers={layers} />}
+      <GeographicLayers city={city} nodes={nodes} layers={layers} />
       {city.districts.map((district) => (
         <Polygon
           key={district.id} positions={district.boundary.map(toLeaflet)}
@@ -169,17 +160,9 @@ export default function Map2D(props: MapSceneProps) {
           interactive={false}
         />
       ))}
-      {buildings.map((footprint, index) => (
-        <Rectangle key={city.buildings[index].id} bounds={footprint} interactive={false}
-          pathOptions={{ color: '#405766', weight: 0.8, opacity: 0.78, fillColor: '#304652', fillOpacity: 0.77 }} />
-      ))}
-      {city.trees.map((position) => (
-        <CircleMarker key={`${position.x}-${position.y}`} center={toLeaflet(position)} radius={2} interactive={false}
-          pathOptions={{ stroke: false, fillColor: '#5a9b81', fillOpacity: 0.42 }} />
-      ))}
       {layers.roads && <>
-        <Polyline positions={roads} interactive={false} pathOptions={{ color: '#1b2a35', weight: city.metadata ? 4 : 10 }} />
-        <Polyline positions={roads} interactive={false} pathOptions={{ color: '#607a8a', weight: city.metadata ? 1 : 1.6, opacity: 0.72 }} />
+        <Polyline positions={roads} interactive={false} pathOptions={{ color: '#1b2a35', weight: 4 }} />
+        <Polyline positions={roads} interactive={false} pathOptions={{ color: '#607a8a', weight: 1, opacity: 0.72 }} />
       </>}
       {routes.map((route) => (
         <Polyline key={route.truckId + route.kind} positions={route.points.map(toLeaflet)} interactive={false}

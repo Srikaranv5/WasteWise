@@ -101,7 +101,7 @@ async function browserTimings() {
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     const start = performance.now()
-    await page.goto('http://127.0.0.1:4194/?city=toronto')
+    await page.goto('http://127.0.0.1:4194/')
     await page.getByText('Real-world geography · Simulated waste operations').waitFor()
     const firstReadyMs = rounded(performance.now() - start)
     await page.getByRole('link', { name: 'Digital Twin' }).click()

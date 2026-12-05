@@ -109,8 +109,8 @@ export default memo(function GeographicGround({ city, nodes, layers }: Pick<MapS
   }, [buildings, land, roads])
   const { min, max } = city.bounds
   const center = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 }
-  const facility = city.metadata!.facility
-  const boundary = city.metadata!.pilotBoundary
+  const facility = city.metadata.facility
+  const boundary = city.metadata.pilotBoundary
   return <group>
     <mesh position={toWorld(center, -0.017)}>
       <boxGeometry args={[(max.x - min.x) * WORLD_SCALE + 0.08, 0.3, (max.y - min.y) * WORLD_SCALE + 0.08]} />
@@ -129,7 +129,7 @@ export default memo(function GeographicGround({ city, nodes, layers }: Pick<MapS
       <Line key={area.kind + area.id + index} points={[...outline, outline[0]].map((point) => toWorld(point, .0022))}
         color={AREA_COLORS[area.kind]} lineWidth={1.1} dashed dashSize={.1} gapSize={.08} />))}
     <Html position={toWorld(city.districts[0].center, .042)} center className="ww-three-label" zIndexRange={[6, 3]}
-      style={{ pointerEvents: 'none' }}><span>{city.metadata!.regionName}</span></Html>
+      style={{ pointerEvents: 'none' }}><span>{city.metadata.regionName}</span></Html>
     <Html position={toWorld(facility.position, .052)} center className="ww-three-label" zIndexRange={[7, 4]}
       style={{ pointerEvents: 'none' }}><span>{facility.name} · modeled depot</span></Html>
   </group>

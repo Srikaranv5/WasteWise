@@ -1,21 +1,18 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import { cityDemandEvent, DAY_MINUTES, DEFAULT_CITY_SEED, DEFAULT_SCENARIO, TORONTO_DEMAND, TORONTO_DISPATCH_MINUTE, TRUCK_IDS } from '../domain/config'
-import type { DatasetId } from '../domain/datasets'
+import { DAY_MINUTES, DEFAULT_SCENARIO, TORONTO_DEMAND, TORONTO_DISPATCH_MINUTE, TORONTO_EVENT, TRUCK_IDS } from '../domain/config'
 import type {
-  City, ComparisonResult, DemandAssumptions, DemandTape, Forecast, OperatingAssumptions, Policy, RoutePlan,
+  City, ComparisonResult, DemandAssumptions, GeographicCity, DemandTape, Forecast, OperatingAssumptions, Policy, RoutePlan,
   RouteTimeline, ScenarioConfig, SimulationRun, SimulationSnapshot, SustainabilityMetrics,
 } from '../domain/model'
 import { validAssumptions, validDemandAssumptions } from '../domain/validation'
 import { EMPTY_CITY_FILTERS, type CityFilters, type CityMode, type ReplayState } from '../domain/views'
 import { nextCollectionWindow } from '../engine/simulation/calendar'
-import type { DatasetLoader } from './cityDatasets'
 import {
-  DEFAULT_PREFERENCES, restorePreferences, saveDataset, savePreferences, validDispatchMinute, validSpeed,
+  DEFAULT_PREFERENCES, restorePreferences, savePreferences, validDispatchMinute, validSpeed,
   type Preferences, type StorageAccess,
 } from './persistence'
 
 export interface Engine {
-  createCity(seed: number): City
   createDemandTape(city: City, config: ScenarioConfig): DemandTape
   forecastBins(snapshot: SimulationSnapshot, city: City, config: ScenarioConfig): Readonly<Record<string, Forecast>>
   planRoutes(city: City, snapshot: SimulationSnapshot, forecasts: Readonly<Record<string, Forecast>>, config: ScenarioConfig, policy: Policy): RoutePlan
@@ -28,21 +25,19 @@ export interface Engine {
 export const LIVE_TICK_MS = 500
 const LIVE_DURATION_DAYS = 30
 
-function scenarioConfig(city: City, prefs: Preferences, days: number): ScenarioConfig {
-  const event = cityDemandEvent(city)
+function scenarioConfig(city: GeographicCity, prefs: Preferences, days: number): ScenarioConfig {
   return {
     ...DEFAULT_SCENARIO, durationDays: days, assumptions: prefs.assumptions,
-    ...(city.metadata && { dispatchMinuteOfDay: prefs.dispatchMinuteOfDay ?? TORONTO_DISPATCH_MINUTE,
-      collectionSchedule: city.metadata.collection, demandAssumptions: prefs.demandAssumptions ?? TORONTO_DEMAND }),
-    ...(prefs.scenario === 'festival' && { name: event.name, events: [event] }),
+    dispatchMinuteOfDay: prefs.dispatchMinuteOfDay ?? TORONTO_DISPATCH_MINUTE,
+    demandAssumptions: prefs.demandAssumptions ?? TORONTO_DEMAND,
+    collectionSchedule: city.metadata.collection,
+    ...(prefs.scenario === 'event' && { name: TORONTO_EVENT.name, events: [TORONTO_EVENT] }),
   }
 }
 
 interface Operations {
   readonly preferences: Preferences
-  readonly city: City
-  readonly dataset: DatasetId
-  readonly datasetLoading: DatasetId | null
+  readonly city: GeographicCity
   readonly run: SimulationRun
   readonly tape: DemandTape
   readonly forecasts: Readonly<Record<string, Forecast>>
@@ -72,7 +67,6 @@ interface Operations {
   selectTruck(truckId: string | null): void
   updateFilters(changes: Partial<CityFilters>): void
   configureScenario(scenario: Preferences['scenario']): void
-  switchDataset(dataset: DatasetId): Promise<void>
   updateDispatchMinute(minute: number): void
   updateDemandAssumptions(values: DemandAssumptions): void
   setLivePolicy(policy: Policy): void
@@ -93,10 +87,10 @@ export type OperationsStore = StoreApi<Operations>
 
 function message(error: unknown) { return error instanceof Error ? error.message : String(error) }
 
-export function createOperationsStore(engine: Engine, storage: StorageAccess = () => localStorage, loadDataset?: DatasetLoader): OperationsStore {
+/** Creates the app state for one loaded city. The app loads Toronto first (see `loadTorontoCity`). */
+export function createOperationsStore(engine: Engine, loadedCity: GeographicCity, storage: StorageAccess = () => localStorage): OperationsStore {
   const preferences = restorePreferences(storage)
-  const city = engine.createCity(DEFAULT_CITY_SEED)
-  let datasetTicket = 0
+  const city = withBinCapacity(loadedCity, preferences)
   let comparisonTask: ReturnType<typeof setTimeout> | null = null
   const cancelComparison = () => {
     if (comparisonTask !== null) clearTimeout(comparisonTask)
@@ -107,23 +101,19 @@ export function createOperationsStore(engine: Engine, storage: StorageAccess = (
     forecasts: engine.forecastBins(run.snapshot, run.city, run.config),
     metrics: engine.computeMetrics(run, run.config.assumptions),
   })
-  const freshRun = (city: City, preferences: Preferences) => {
+  const freshRun = (city: GeographicCity, preferences: Preferences) => {
     const config = scenarioConfig(city, preferences, LIVE_DURATION_DAYS)
     const run = engine.createRun(city, config, preferences.livePolicy)
     return { run, tape: engine.createDemandTape(city, config), ...measurements(run) }
   }
 
   const store = createStore<Operations>((set, get) => {
-    function resetRun(prefs: Preferences, demoStep = get().demoStep, city = get().city, switching = false) {
-      const capacity = (prefs.demandAssumptions ?? TORONTO_DEMAND).binCapacityL
-      const environment = city.metadata && city.bins.some((bin) => bin.capacityL !== capacity)
-        ? { ...city, bins: city.bins.map((bin) => ({ ...bin, capacityL: capacity })) } : city
+    function resetRun(prefs: Preferences, demoStep = get().demoStep) {
+      const environment = withBinCapacity(get().city, prefs)
       const ready = freshRun(environment, prefs)
       cancelComparison()
       set({
-        ...ready, city: environment, dataset: city.metadata?.datasetId ?? 'harbor',
-        datasetLoading: switching ? null : get().datasetLoading,
-        preferences: prefs, demoStep, playing: false, plan: null, replay: null,
+        ...ready, city: environment, preferences: prefs, demoStep, playing: false, plan: null, replay: null,
         comparison: null, comparing: false, selectedBinId: null, selectedTruckId: null, filters: EMPTY_CITY_FILTERS,
         previewPolicy: prefs.livePolicy, error: null, settingsError: null,
         comparisonConfig: scenarioConfig(environment, prefs, DEFAULT_SCENARIO.durationDays),
@@ -131,7 +121,7 @@ export function createOperationsStore(engine: Engine, storage: StorageAccess = (
     }
 
     return {
-      city, dataset: 'harbor', datasetLoading: null, preferences, ...freshRun(city, preferences),
+      city, preferences, ...freshRun(city, preferences),
       playing: false, filters: EMPTY_CITY_FILTERS, previewPolicy: preferences.livePolicy,
       selectedBinId: null, selectedTruckId: null, plan: null, comparison: null, comparing: false, replay: null,
       error: null, settingsError: null, demoStep: null,
@@ -139,7 +129,7 @@ export function createOperationsStore(engine: Engine, storage: StorageAccess = (
       reset: () => resetRun(get().preferences),
       play: () => {
         const state = get()
-        if (!state.datasetLoading && state.run.snapshot.minute < state.tape.endMinute) set({ playing: true, replay: null, error: null })
+        if (state.run.snapshot.minute < state.tape.endMinute) set({ playing: true, replay: null, error: null })
       },
       pause: () => set({ playing: false }),
       step: () => {
@@ -154,7 +144,7 @@ export function createOperationsStore(engine: Engine, storage: StorageAccess = (
       advanceTo: (minute) => {
         const state = get()
         const target = Math.min(Math.floor(minute), state.tape.endMinute)
-        if (state.datasetLoading || !Number.isFinite(target) || target <= state.run.snapshot.minute) return
+        if (!Number.isFinite(target) || target <= state.run.snapshot.minute) return
         try {
           const run = engine.advanceRun(state.run, target, state.tape)
           set({ run, ...measurements(run), plan: null, playing: state.playing && target < state.tape.endMinute })
@@ -172,39 +162,11 @@ export function createOperationsStore(engine: Engine, storage: StorageAccess = (
       configureScenario: (scenario) => {
         if (scenario !== get().preferences.scenario) resetRun({ ...get().preferences, scenario })
       },
-      switchDataset: async (dataset) => {
-        if (dataset === get().datasetLoading) return
-        const ticket = ++datasetTicket
-        if (dataset === get().dataset) {
-          set({ datasetLoading: null, error: null })
-          saveDataset(storage, dataset)
-          return
-        }
-        cancelComparison()
-        set({ datasetLoading: dataset, playing: false, replay: null, comparing: false, error: null })
-        try {
-          if (dataset === 'toronto' && !loadDataset) throw new Error('The bundled Toronto source is unavailable.')
-          const nextCity = dataset === 'toronto' ? await loadDataset!(dataset) : engine.createCity(DEFAULT_CITY_SEED)
-          if (ticket !== datasetTicket) return
-          if ((nextCity.metadata?.datasetId ?? 'harbor') !== dataset) throw new Error('The bundled dataset identifier did not match.')
-          resetRun(restorePreferences(storage, dataset), null, nextCity, true)
-          saveDataset(storage, dataset)
-        } catch (error) {
-          if (ticket !== datasetTicket) return
-          saveDataset(storage, get().dataset)
-          set({ datasetLoading: null, error: 'Toronto could not load. You can continue in Harbor City. ' + message(error) })
-        }
-      },
       updateDispatchMinute: (minute) => {
-        const state = get()
-        if (state.dataset !== 'toronto' || !validDispatchMinute(minute)) return
-        resetRun({ ...state.preferences, dispatchMinuteOfDay: minute })
+        if (validDispatchMinute(minute)) resetRun({ ...get().preferences, dispatchMinuteOfDay: minute })
       },
       updateDemandAssumptions: (values) => {
-        const state = get()
-        if (state.dataset === 'toronto' && validDemandAssumptions(values)) {
-          resetRun({ ...state.preferences, demandAssumptions: { ...values } })
-        }
+        if (validDemandAssumptions(values)) resetRun({ ...get().preferences, demandAssumptions: { ...values } })
       },
       setLivePolicy: (livePolicy) => {
         if (livePolicy !== get().preferences.livePolicy) resetRun({ ...get().preferences, livePolicy })
@@ -212,7 +174,6 @@ export function createOperationsStore(engine: Engine, storage: StorageAccess = (
       setPreviewPolicy: (previewPolicy) => set({ previewPolicy, plan: null }),
       previewRoutes: () => {
         const state = get()
-        if (state.datasetLoading) return
         try {
           set({ plan: engine.planRoutes(state.city, state.run.snapshot, state.forecasts, state.run.config, state.previewPolicy), error: null })
         } catch (error) {
@@ -228,7 +189,7 @@ export function createOperationsStore(engine: Engine, storage: StorageAccess = (
         comparison: null, comparing: false })
       },
       runComparison: () => {
-        if (get().comparing || get().datasetLoading) return
+        if (get().comparing) return
         const { city, comparisonConfig } = get()
         set({ comparing: true, error: null })
         comparisonTask = setTimeout(() => {
@@ -282,19 +243,22 @@ export function createOperationsStore(engine: Engine, storage: StorageAccess = (
   // so saving the whole object after a demo would silently overwrite the user's stored choices.
   let stored = preferences
   store.subscribe((state, previous) => {
-    if (state.dataset !== previous.dataset) {
-      stored = state.preferences
-      return
-    }
     if (state.preferences === previous.preferences || state.demoStep !== null) return
     const changes: Partial<Record<keyof Preferences, unknown>> = {}
     for (const key of Object.keys(state.preferences) as (keyof Preferences)[]) {
       if (state.preferences[key] !== previous.preferences[key]) changes[key] = state.preferences[key]
     }
     stored = { ...stored, ...changes } as Preferences
-    savePreferences(storage, stored, state.dataset)
+    savePreferences(storage, stored)
   })
   return store
+}
+
+/** Applies the configured receptacle capacity to every bin. Capacity is a modeled assumption, not source data. */
+function withBinCapacity(city: GeographicCity, prefs: Preferences): GeographicCity {
+  const capacity = (prefs.demandAssumptions ?? TORONTO_DEMAND).binCapacityL
+  return city.bins.every((bin) => bin.capacityL === capacity)
+    ? city : { ...city, bins: city.bins.map((bin) => ({ ...bin, capacityL: capacity })) }
 }
 
 const clockOwners = new WeakMap<OperationsStore, () => void>()

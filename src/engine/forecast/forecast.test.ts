@@ -38,11 +38,11 @@ describe('historical fill forecasting', () => {
   it('uses announced event duration and does not need the hidden demand tape', () => {
     const city: City = { ...tinyCity, bins: tinyCity.bins.map((bin) => ({ ...bin, baseRateLPerHour: 2 })) }
     const base = forecastBins(snapshot(40), city, DEFAULT_SCENARIO)['BIN-001']
-    const festival = forecastBins(snapshot(40), city, {
+    const withEvent = forecastBins(snapshot(40), city, {
       ...DEFAULT_SCENARIO, events: [{ id: 'rush', name: 'Rush', districtId: 'residential', startMinute: 600, endMinute: 720, multiplier: 3 }],
     })['BIN-001']
     expect(base.etaFullHours).toBe(30)
-    expect(festival.etaFullHours).toBe(26)
-    expect(festival.predictedFillFraction).toBeGreaterThan(base.predictedFillFraction)
+    expect(withEvent.etaFullHours).toBe(26)
+    expect(withEvent.predictedFillFraction).toBeGreaterThan(base.predictedFillFraction)
   })
 })

@@ -12,3 +12,4 @@
 - **App-level form validation.** Settings disables native browser validation and uses the shared `validAssumptionValue` rule, so the form, the store, and the engine agree and every invalid field is named.
 - **Preload after first paint.** Workspaces stay lazily split for a fast first load, then preload in the background for instant navigation during a presentation.
 - **CSV over other export formats.** Comparison totals export as UTF-8 CSV with a byte order mark so spreadsheet tools show CO₂ correctly. The file repeats the simulated-results label and the scenario, duration, and seed.
+- **Toronto only (M20).** The fictional Harbor City was removed. One real map keeps the demo, tests, and code paths focused, and the procedural generator no longer has to be maintained. Unit tests use the bundled Toronto dataset through a shared fixture. The preferences key from the pilot is kept so saved settings still load.

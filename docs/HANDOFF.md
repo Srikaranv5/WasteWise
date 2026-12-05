@@ -6,12 +6,11 @@ Read in this order: this file → [AGENTS.md](../AGENTS.md) → [PROGRESS.md](PR
 
 ## State
 
-- M00–M18 remain the Harbor City 1.0.0 baseline. M19 adds the Toronto public litter pilot in Riverside–Leslieville. See the [tracker](PROGRESS.md#m19--toronto-pilot-district-map) for verified release status.
+- M00–M18 built the 1.0.0 simulator. M19 added the Toronto public litter pilot in Riverside–Leslieville. M20 removed the fictional Harbor City, so Toronto is the only map. See the [tracker](PROGRESS.md#m20--toronto-only-application) for verified status.
 - The app is feature complete for the demo: Overview, Digital Twin (2D and 3D), Route Optimizer, Strategy Comparison with CSV export, Settings and Methodology, and a six-step demo mode.
-- Harbor City baseline verification recorded on 2026-12-05:
-  - `npm run check`: typecheck, lint, 51/51 unit tests in 14 files, and a production build with no warnings.
-  - `npm run test:e2e`: 24/24 Chromium tests.
-  - `run.bat` worked in both dev and preview modes.
+- Verification recorded on 2026-12-05 after M20:
+  - `npm run check`: typecheck, lint, 53/53 unit tests in 15 files, and a production build.
+  - `npm run test:e2e`: 27/27 Chromium tests.
 - The code is in the private GitHub repository [Srikaranv5/SustainableCity](https://github.com/Srikaranv5/SustainableCity), branch `main`, with the application at the repository root. Run `git pull` before starting.
 
 ## Run and verify
@@ -38,20 +37,21 @@ On Windows, `run.bat` (dev) and `run.bat preview` (production build) do the same
 | Area | Path | Notes |
 | --- | --- | --- |
 | Contracts | `src/domain/model.ts`, `views.ts` | Source of truth. Change only with agreement (see CONTRACTS.md). |
-| Defaults and units | `src/domain/config.ts`, `geometry.ts` | City seed 47031, demand seed 71037, 3 trucks, 08:00 dispatch. |
+| Defaults and units | `src/domain/config.ts`, `geometry.ts` | Demand seed 71037, 3 trucks, Toronto dispatch 20:00 (`TORONTO_DISPATCH_MINUTE`), `TORONTO_DEMAND`, and the Riverside event (`TORONTO_EVENT`). |
 | Validation | `src/domain/validation.ts` | `validAssumptionValue` is shared by the engine, store, persistence, and Settings. |
-| Engine | `src/engine/**` | Pure TypeScript, deterministic, no browser APIs. Eight public functions in `index.ts`. |
+| Engine | `src/engine/**` | Pure TypeScript, deterministic, no browser APIs. Seven public functions in `index.ts`. |
 | Store | `src/state/operations.ts` | One Zustand store. Live clock (`bindClock`), previews, replay, comparison, demo. |
-| Persistence | `src/state/persistence.ts` | Versioned envelope `wastewise.preferences`, validated field by field. |
+| Data loading | `src/state/cityDatasets.ts`, `src/data/toronto.json` | `loadTorontoCity` fetches the bundled dataset and validates it with `validateGeographicCity`. |
+| Persistence | `src/state/persistence.ts` | Versioned envelope `wastewise.preferences.toronto.v1`, validated field by field. |
 | Shell | `src/app/App.tsx`, `AppShell.tsx` | Hash routes, demo guide, preloading (`VIEWS`), focus and scroll on navigation. |
 | Views | `src/features/*` | overview, city2d (Leaflet and the shared map presentation), city3d (Three.js), routes, comparison, settings. |
-| Tests | `src/**/*.test.ts(x)`, `tests/e2e/*.spec.ts` | Vitest with jsdom for components. Playwright for browser flows. |
+| Tests | `src/**/*.test.ts(x)`, `tests/e2e/*.spec.ts` | Vitest with jsdom for components. Playwright for browser flows. Unit tests load Toronto through `src/test-fixtures/toronto.ts`. |
 
 Ownership areas (Integration, Engine, Maps, Analytics) are listed in `AGENTS.md`. One developer may work across them, but contract changes still need to be recorded in CONTRACTS.md and PROGRESS.md.
 
 ## Invariants that are easy to break
 
-1. **Determinism.** The same seeds give the same city, demand, plans, and results. `simulation.test.ts` compares incremental and direct runs and repeated comparisons. Never use `Math.random()` or wall-clock time in the engine. Use `createRandom(seed, stream)`.
+1. **Determinism.** The same dataset and seeds give the same demand, plans, and results. `simulation.test.ts` compares incremental and direct runs and repeated comparisons. Never use `Math.random()` or wall-clock time in the engine. Use `createRandom(seed, stream)`.
 2. **Mass balance.** Initial stored + generated = collected + overflow + ending stored, per bin and citywide. `expectConservation` in `simulation.test.ts` checks it. Keep it green for any engine change, including M19.
 3. **Fair comparison.** Both policies get one demand tape, one starting state, the same fleet, and the same dispatch calendar. Forecasts see only observed snapshots and announced events, never the tape.
 4. **Read-only previews and replay.** `planRoutes` previews and route replay must not change the run ledger. Tests in `operations.test.ts` and `simulation.test.ts` enforce this.
@@ -61,11 +61,11 @@ Ownership areas (Integration, Engine, Maps, Analytics) are listed in `AGENTS.md`
 8. **One metric list.** `COMPARISON_METRICS` in `src/features/comparison/comparisonMetrics.ts` drives the table, the chart selector, and the CSV. Add metrics there only.
 9. **Sign convention.** The engine's `differences` are reductions (positive = adaptive lower). The UI and CSV show the negated value as a change (−8.5% = adaptive 8.5% lower).
 10. **Simulated labelling and offline use.** Every results surface says simulated. No runtime network requests: the first browser test aborts any off-origin request and fails if one happens.
-11. **Accessible names used by tests.** Many e2e selectors use roles and labels ("Step simulation one hour", "Route playback", "Inspect BIN-001", "Download CSV"). Renaming one means updating the tests and the demo script.
+11. **Accessible names used by tests.** Many e2e selectors use roles and labels ("Step simulation one hour", "Route playback", "Inspect LR-06639", "Download CSV"). Renaming one means updating the tests and the demo script.
 
 ## Toronto pilot
 
-Start with the [pilot bounds and coverage](TORONTO_PILOT.md), [source verification](DATA_SOURCES.md), [reproduction commands](DATA_PIPELINE.md), and [presentation walkthrough](DEMO_SCRIPT.md#toronto-pilot-walkthrough). Open `/?city=toronto` on the local server. The selector also loads Harbor City, and both views share the same simulation state.
+Start with the [pilot bounds and coverage](TORONTO_PILOT.md), [source verification](DATA_SOURCES.md), [reproduction commands](DATA_PIPELINE.md), and [presentation walkthrough](DEMO_SCRIPT.md#toronto-pilot-walkthrough). The app loads the Toronto dataset at startup. If it cannot load, the page shows an error with a **Try again** button. Both map views share the same simulation state.
 
 The pilot runs only public litter operations. Three published 2026 residential calendars are contextual. City data is bundled at build time, with the source extracts and licence recorded separately. Check the tracker for the demo-machine measurements and remaining rehearsal tasks.
 

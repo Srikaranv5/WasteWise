@@ -13,7 +13,7 @@ Leaflet and Three.js project the shared city and use the same selected bin. Repl
 
 ## Persistence and demo mode
 
-Preferences (map mode, speed, live scenario, live policy, operating assumptions) are stored under `wastewise.preferences` as a versioned envelope and validated field by field on load. The store saves only the fields a user changes, and saves nothing while the demo is active. The demo runs on default preferences, so finishing it keeps the demo results on screen without overwriting stored choices.
+Preferences (map mode, speed, live scenario, live policy, operating assumptions) are stored under `wastewise.preferences.toronto.v1` as a versioned envelope and validated field by field on load. The store saves only the fields a user changes, and saves nothing while the demo is active. The demo runs on default preferences, so finishing it keeps the demo results on screen without overwriting stored choices.
 
 ## Navigation and accessibility
 
@@ -25,7 +25,7 @@ Vite splits each workspace, Recharts, and the Three.js scene into separate chunk
 
 ## Toronto dataset integration
 
-The application can switch between a procedural city and a versioned geographic dataset. The Toronto loader reads the bundled same-origin JSON asset, checks its schema and graph, then atomically resets simulation, comparison, filters, selection, camera, and replay. The Harbor City preference key stays compatible with 1.0.0. Toronto has its own versioned preferences and the app remembers the selected environment. A failed Toronto load keeps the current city and displays recovery controls.
+The application runs on one versioned geographic dataset. At startup the Toronto loader reads the bundled same-origin JSON asset and checks its schema and graph. Only then does the app create the store and the workspace. A failed load shows an error with a **Try again** button. Preferences use the Toronto key from the pilot, so earlier saved settings still load.
 
 The development pipeline pins source extracts, projects geometry, builds and validates the directed road graph, and writes a compact data asset. The browser does not contact dataset providers. The pure engine schedules collection using a calendar provider and caches Dijkstra searches by city. Heap-based search and directed 2-opt work with both street networks. Maps, route details, and recorded animation use the same road polylines.
 

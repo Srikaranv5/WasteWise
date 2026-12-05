@@ -1,5 +1,5 @@
 import type { DatasetId } from '../../domain/datasets'
-import type { City, Point } from '../../domain/model'
+import type { GeographicCity, Point } from '../../domain/model'
 import { torontoInstant } from '../simulation/calendar'
 import { roadGraph } from '../routing/roads'
 
@@ -51,7 +51,7 @@ function uniqueId(value: unknown, seen: Set<string>) {
   return value
 }
 
-export function validateGeographicCity(value: unknown, expected: DatasetId = 'toronto'): City {
+export function validateGeographicCity(value: unknown, expected: DatasetId = 'toronto'): GeographicCity {
   const data = record(value)
   const metadata = record(data.metadata)
   check(text(data.id) && text(data.name) && Number.isSafeInteger(data.seed), 'Missing city identity or seed.')
@@ -181,7 +181,7 @@ export function validateGeographicCity(value: unknown, expected: DatasetId = 'to
       && (area.calendarId === undefined || (text(area.calendarId) && calendars.has(area.calendarId))), 'Invalid contextual map layer.')
     list(area.polygons).forEach(polygon)
   }
-  const city = data as unknown as City
+  const city = data as unknown as GeographicCity
   const graph = roadGraph(city)
   check(city.nodes.every(({ id }) => graph.supportsDepotRoundTrip(id)), 'The depot cannot serve the entire imported road graph.')
   return city

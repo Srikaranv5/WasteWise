@@ -97,7 +97,7 @@ export default function Overview({ city, run, forecasts, metrics, comparison, on
 
     <div className="analytics-split">
       <section className="analytics-panel overview-map">
-        <PanelHeading title="City network" description={`${city.name} · ${city.districts.length} districts`}
+        <PanelHeading title="City network" description={`${city.name} · ${city.metadata.regionName}`}
           action={<button className="analytics-button" onClick={() => onNavigate('twin')}><Map size={15} /> Open Digital Twin <ArrowRight size={14} /></button>} />
         <figure>
           <CityPreview city={city} snapshot={snapshot} />
@@ -141,11 +141,11 @@ export default function Overview({ city, run, forecasts, metrics, comparison, on
     </div>
 
     <div className="analytics-metrics">
-      <Metric icon={<Boxes size={15} />} label={city.metadata ? 'Modeled targets' : 'Smart bins'} value={formatInteger(city.bins.length)}
-        detail={city.metadata ? `${city.metadata.coverage.documentedBins} documented locations` : `${city.districts.length} monitored districts`} />
+      <Metric icon={<Boxes size={15} />} label="Modeled targets" value={formatInteger(city.bins.length)}
+        detail={`${city.metadata.coverage.documentedBins} documented locations`} />
       <Metric icon={<TriangleAlert size={15} />} label="Critical bins" value={formatInteger(network.critical)} detail="At least 90% full" tone={network.critical > 0 ? 'critical' : undefined} />
-      <Metric icon={<CircleGauge size={15} />} label={city.metadata ? 'Simulated average fill' : 'Average fill'}
-        value={formatPercent(network.average)} detail={city.metadata ? 'Across modeled receptacles' : 'Across all smart bins'} />
+      <Metric icon={<CircleGauge size={15} />} label="Simulated average fill"
+        value={formatPercent(network.average)} detail="Across modeled receptacles" />
       <Metric icon={<Truck size={15} />} label="Active trucks" value={`${activeTrucks} / ${trucks.length}`} detail="Traveling or servicing a bin" />
       <Metric icon={<Route size={15} />} label="Distance traveled" value={formatPrecise(metrics.distanceKm)} unit="km" detail="Completed road travel" />
       <Metric icon={<Fuel size={15} />} label="Estimated fuel" value={formatPrecise(metrics.fuelL)} unit="L" detail="Modeled fuel consumption" />

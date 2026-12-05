@@ -2,7 +2,7 @@
 
 ## Common experiment
 
-Each policy receives a clone of the same starting state, one demand tape, the same road network, and the same fleet and dispatch times. Seeded demand varies by district, category, and hour. A festival applies its configured multiplier equally to both policies. Demand reaches each bin first at a shared event minute.
+Each policy receives a clone of the same starting state, one demand tape, the same road network, and the same fleet and dispatch times. Seeded demand varies by district, category, and hour. An announced event applies its configured multiplier equally to both policies. Demand reaches each bin first at a shared event minute.
 
 The traditional policy uses a fixed geographic order and rotates coverage when shifts cannot visit all bins. The adaptive policy uses observed generation and announced events to prioritize bins at 75% fill or forecast to fill before the next collection opportunity. It constructs feasible routes using cached shortest road paths, greedy assignment and bounded 2-opt. Routes conserve capacity by reserving each assigned bin's full volume. Pickup volume is measured on arrival in the simulation.
 
@@ -26,7 +26,7 @@ The simulation forecasts against the next dispatch opportunity. Forecast observa
 
 ## Toronto public litter pilot
 
-The Toronto dataset keeps documented locations and operating assumptions separate. Each location models one generic litter stream with a default 150 L capacity. The initial fill distribution uses the same seeded draw as Harbor City. Per-receptacle seeded base rates range from 2.20 to 3.70 L/h before time-of-day variation, weekend effects, and announced events. The settings expose capacity, initial fill scale, rate scale, hourly variation, and weekend demand. The default uses 26% hourly variation and a 1.10 weekend multiplier. Three simulated trucks use the existing configurable operating constraints.
+The Toronto dataset keeps documented locations and operating assumptions separate. Each location models one generic litter stream with a default 150 L capacity. The initial fill distribution uses a seeded draw. Per-receptacle seeded base rates range from 2.20 to 3.70 L/h before time-of-day variation, weekend effects, and announced events. The settings expose capacity, initial fill scale, rate scale, hourly variation, and weekend demand. The default uses 26% hourly variation and a 1.10 weekend multiplier. Three simulated trucks use the existing configurable operating constraints.
 
 The 2026-11-23 frequency snapshot supplies days serviced per week. The scheduler spreads each number of days over the week with a stable per-bin phase. The default fills gaps with a modeled five days per week. One shared dispatch window per day opens at a modeled 20:00 America/Toronto. Both policies have the same required bins and the same opportunity to dispatch. The fixed policy uses a demand-blind nearest-neighbor road sweep for due bins. Adaptive planning inserts due bins first and can add forecast-eligible stops. A missed requirement is recorded at the end of that dispatch's maximum shift when the plan did not execute a pickup for that required bin. An unassigned urgent bin is counted per dispatch when a forecast-eligible target receives no route assignment. Compare those counts with cost and overflow before drawing efficiency conclusions.
 

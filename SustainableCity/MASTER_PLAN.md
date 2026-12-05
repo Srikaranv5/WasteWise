@@ -1,0 +1,12 @@
+# WasteWise master plan
+
+Build an offline browser simulation for municipal waste collection and give judges a repeatable 3.5-minute demonstration. Use one shared city, fair policy comparisons, and clearly labeled estimates.
+
+1. Establish the repository and freeze the contracts (M00–M01).
+2. Implement city, demand, and routing. Build the shell, maps, and analytics against the shared contracts (M02–M08, M11).
+3. Implement event simulation and paired metrics. Integrate live state and read-only route replay (M09–M13).
+4. Rehearse the demo, test the production build, and resolve findings (M14–M17).
+5. Consider optional scope after the release gates pass (M18).
+6. Replace the fictional city with one real Toronto pilot district, keeping demand simulated (M19).
+
+See [milestone status](docs/PROGRESS.md) and [agent ownership](AGENTS.md).

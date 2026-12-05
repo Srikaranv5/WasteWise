@@ -119,7 +119,11 @@ async function sampleRender(page, canvas, orbit) {
     }))
     const active = await page
       .locator('.ww-living-hud')
-      .evaluate((el) => ({ quality: el.dataset.quality, cars: Number(el.dataset.cars) }))
+      .evaluate((el) => ({
+        quality: el.dataset.quality, cars: Number(el.dataset.cars),
+        drawCalls: Number(el.dataset.calls), triangles: Number(el.dataset.triangles),
+        geometries: Number(el.dataset.geometries), textures: Number(el.dataset.textures),
+      }))
     return {
       ...viewport,
       ...active,
@@ -204,9 +208,11 @@ async function browserTimings() {
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text())
     })
+    const loading = performance.now()
     await page.goto('http://127.0.0.1:' + port + '/#twin')
     const canvas = page.getByLabel('3D city canvas').locator('canvas')
     await canvas.waitFor()
+    const sceneReadyMs = rounded(performance.now() - loading)
     const renderer = await canvas.evaluate((el) => {
       const gl = el.getContext('webgl2'),
         info = gl.getExtension('WEBGL_debug_renderer_info')
@@ -219,6 +225,7 @@ async function browserTimings() {
     for (const preset of ['Performance', 'Balanced', 'Ultra']) {
       await page.getByLabel('Graphics preset').selectOption(preset)
       await page.getByRole('button', { name: 'Living Toronto tour' }).click()
+      await page.getByRole('button', { name: 'Reset map camera' }).click()
       samples.push({ preset, scene: 'overview orbit', ...(await sampleRender(page, canvas, true)) })
       await page.getByLabel('City camera', { exact: true }).selectOption('street')
       samples.push({ preset, scene: 'street', ...(await sampleRender(page, canvas, false)) })
@@ -240,7 +247,7 @@ async function browserTimings() {
       await guide.getByRole('button', { name: label }).click()
     await page.getByLabel('Graphics preset').selectOption('Ultra')
     samples.push({ preset: 'Ultra', scene: 'recorded truck follow', ...(await sampleRender(page, canvas, false)) })
-    return { renderer, headed: hardware, browserVersion: browser.version(), samples, errors }
+    return { renderer, sceneReadyMs, headed: hardware, browserVersion: browser.version(), samples, errors }
   } finally {
     await browser?.close()
     await server.close()

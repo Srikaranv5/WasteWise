@@ -8,4 +8,8 @@ export type CameraMode = 'overview' | 'free' | 'street' | 'bin' | 'follow'
 export interface GraphicsReport {
   fps: number
   renderer: string
+  calls?: number
+  triangles?: number
+  geometries?: number
+  textures?: number
 }

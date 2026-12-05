@@ -121,14 +121,14 @@ export default function CityScene(scene: MapSceneProps & { onContextLost: () => 
         camera={{ fov: 43, near: 0.001, far: 160 }}
         dpr={Math.min(window.devicePixelRatio, PRESETS[quality].dpr)}
         shadows={{ enabled: quality !== 'Performance', type: PCFShadowMap }}
-        frameloop={scene.animated ? 'always' : 'demand'}
+        frameloop={scene.animated || scene.living.stagePreview ? 'always' : 'demand'}
         gl={{ alpha: false, antialias: true, powerPreference: 'high-performance' }}
         aria-label="3D city canvas"
       >
         <color attach="background" args={['#abc0cb']} />
         <Atmosphere
           center={scene.city.districts[0].center}
-          readClock={scene.readClock}
+          readClock={scene.living.stagePreview ? () => 570 : scene.readClock}
           night={night}
           quality={quality}
         />
@@ -141,7 +141,7 @@ export default function CityScene(scene: MapSceneProps & { onContextLost: () => 
         <TrafficSystem
           city={scene.city}
           count={count}
-          running={trafficPlaying && scene.animated}
+          running={trafficPlaying && (scene.animated || scene.living.stagePreview)}
           resetKey={resetKey}
         />
         <Receptacles
@@ -168,7 +168,7 @@ export default function CityScene(scene: MapSceneProps & { onContextLost: () => 
           <TruckMesh key={truck.id} truck={truck} scene={scene} />
         ))}
         <CityCamera scene={scene} mode={cameraMode} onExplore={onExplore} />
-        <FrameMeter active={scene.animated} onReport={report} />
+        <FrameMeter active={scene.animated || scene.living.stagePreview} onReport={report} />
         {quality === 'Ultra' && <ContactAndBloom />}
         <ContextMonitor lost={scene.onContextLost} />
       </Canvas>

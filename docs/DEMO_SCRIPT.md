@@ -53,3 +53,7 @@ If asked about usable data, explain that the City provides mapped street furnitu
 4. Choose **Follow a scheduled truck**. The scene opens just before its first scheduled pickup with the truck follow camera and its bin selected.
 5. Choose **Watch collection**. Follow the arrival, the receptacle highlight and the change in recorded fill. Pause and scrub to show the same pickup again.
 6. Choose **Compare outcomes**. Read overflow and collected volume alongside estimated cost and emissions. **Finish tour** leaves the comparison visible.
+
+## M21 presentation entry
+
+Open the local server and show the City opening view with its daylight traffic preview. Use the bin explorer or click a map marker, then use **Focus bin** to show a receptacle. Start **Living Toronto tour** for the repeatable route-to-pickup workflow. Finish in Insights and discuss overflow, collected waste, distance and tailpipe estimates together.

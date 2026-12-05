@@ -335,3 +335,16 @@ The benchmark rendered a 1920×1080 viewport in headed Chromium 143.0.7499.4. We
 The seven-day paired simulation took 123.9 ms cold and 53.1 ms at the warm median. Before the change the corresponding measurements were 138.7 ms and 62.2 ms on the same Mac. Each graphics sample runs for eight seconds. The 120 Hz Mac display limits the observed rate. Earlier street samples fell below 30 FPS with continuous full-area shadow updates. Tighter shadow coverage and periodic refreshes addressed that regression.
 
 See the [benchmark instructions](../README.md#benchmark-the-presentation-machine) and [Living Toronto tour](DEMO_SCRIPT.md#living-toronto-tour).
+
+## M21 · WasteWise product experience overhaul
+
+- Base branch `main` at `8c597b2`. The pre-overhaul checkpoint `88fd6d9` retains the full Living Toronto worktree.
+- Completed the baseline visual audit, original brand assets, semantic interface palette, collapsible shell and city-first opening. The opening preview animates civilian traffic independently of the paused waste clock. Toronto retains existing offline attribution and WebGL recovery.
+- Reworked the bin inspector to prioritize fill, history, forecast and route actions. Fleet & Routes shows fleet availability before planning and identifies recorded dispatches separately from preview plans. Overview prioritizes four operating measures. Insights adds paired zero-based horizontal bars and an assumptions disclosure. Settings adds direct section controls.
+- Removed generic workspace entry motion and added reset confirmation after a run has started. Manual browser review covered 1920×1080, 1600×900, 1440×900, 1366×768, tablet and 320/390 px mobile. The capture sweep found no document-level horizontal overflow in the five workspaces.
+- The baseline regression rerun passed 28/29 with a route workflow timeout. The revised route test allows software WebGL enough time to render its hourly updates and verifies empty, preview, dispatched and replay states.
+- See [design audit](DESIGN_AUDIT.md), [design system](DESIGN_SYSTEM.md), [art direction](ART_DIRECTION.md), [motion](MOTION_GUIDELINES.md), and [performance](PERFORMANCE.md).
+
+- Node 22.23.5 passed typecheck, lint, 59 unit tests, and the production build. The full Chromium regression run passed all 29 cases after updating the preview-to-dispatch assertion. Before that rerun, the walk-through correctly showed the recorded fleet but the prior test still expected an empty preview.
+- The last visual pass caught a 320 px HUD speed control clipped by the map edge. Its controls now stack at narrow widths. Fresh Chromium screenshots and a bounding-box check verified both 320 and 390 px.
+- The M21 hardware run measured approximately 120 FPS at 1920×1080 on Apple M1 Pro. Windows and dedicated NVIDIA verification remain open. Baseline and final review captures are available under `/tmp/wastewise-m21`.

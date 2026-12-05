@@ -71,8 +71,8 @@ export default function CityCamera({
       eye
         .copy(aim)
         .add(
-          new Vector3(topDown ? 0 : 0.52, topDown ? 1.15 : 0.77, topDown ? 0.001 : 0.89).multiplyScalar(
-            span * Math.max(1, size.height / size.width),
+          new Vector3(topDown ? 0 : 0.49, topDown ? 1.30 : 0.78, topDown ? 0.001 : 0.74).multiplyScalar(
+            span * Math.max(1, size.height / size.width) * (topDown ? 1 : .93),
           ),
         )
     }

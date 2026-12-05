@@ -34,7 +34,7 @@ test('supports keyboard navigation and browser history on desktop', async ({ pag
 })
 
 test('derives the overview from the Toronto pilot and virtual clock', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#overview')
 
   const overview = page.getByRole('region', { name: 'Overview', exact: true })
   const targets = overview.getByRole('article').filter({ hasText: 'Modeled targets' })
@@ -42,7 +42,9 @@ test('derives the overview from the Toronto pilot and virtual clock', async ({ p
 
   await expect(overview.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
   await expect(overview.getByText('Toronto Pilot · Riverside–Leslieville', { exact: true })).toBeVisible()
+  await overview.getByText('More operating measures').click()
   await expect(targets.getByText('94', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Expand sidebar' }).click()
   await expect(page.getByText('Simulated data', { exact: true })).toBeVisible()
   await expect(page.getByLabel('2026-11-30, 00:00 Toronto time')).toBeVisible()
   await expect(districts).toHaveCount(1)
@@ -72,13 +74,13 @@ for (const width of [320, 390]) {
     await expect(menu).toBeFocused()
     await page.keyboard.press('Enter')
 
-    const overview = drawer.getByRole('link', { name: 'Overview', exact: true })
+    const city = drawer.getByRole('link', { name: 'Digital Twin', exact: true })
     await expect(drawer).toBeVisible()
     await expect(drawer).toHaveAttribute('aria-modal', 'true')
-    await expect(overview).toBeFocused()
+    await expect(city).toBeFocused()
     const backgroundControl = page.getByRole('button', { name: 'Play simulation', includeHidden: true })
     await backgroundControl.evaluate((element: HTMLElement) => element.focus())
-    await expect(overview).toBeFocused()
+    await expect(city).toBeFocused()
     const demo = drawer.getByRole('button', { name: /Demo mode/ })
     await demo.focus()
     await page.keyboard.press('Tab')

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { LazyMotion, MotionConfig, domAnimation, m } from 'motion/react'
+import { LazyMotion, MotionConfig, domAnimation } from 'motion/react'
 import { ArrowRight, CircleAlert, LoaderCircle, X } from 'lucide-react'
 import { useStore } from 'zustand'
 import * as engine from '../engine'
@@ -46,7 +46,7 @@ const CITY_TOUR = [
 ] as const
 
 function currentPage(): Page {
-  return NAVIGATION.find(({ page }) => '#' + page === location.hash)?.page ?? 'overview'
+  return NAVIGATION.find(({ page }) => '#' + page === location.hash)?.page ?? 'twin'
 }
 
 type Startup = { readonly city: GeographicCity } | { readonly error: string } | null
@@ -78,6 +78,7 @@ export default function App() {
 function Workspace({ city }: { readonly city: GeographicCity }) {
   const [store] = useState(() => createOperationsStore(engine, city))
   const state = useStore(store)
+  const [openingPreview, setOpeningPreview] = useState(() => !location.hash)
   const [page, setPage] = useState(currentPage)
   const [workspacesReady, setWorkspacesReady] = useState(false)
 
@@ -102,6 +103,7 @@ function Workspace({ city }: { readonly city: GeographicCity }) {
   }, [store])
 
   function navigate(next: Page) {
+    setOpeningPreview(false)
     if (next !== 'twin') store.getState().updateReplay({ playing: false })
     if (location.hash !== '#' + next) history.pushState(null, '', '#' + next)
     setPage(next)
@@ -201,6 +203,12 @@ function Workspace({ city }: { readonly city: GeographicCity }) {
     }
   }
 
+  function toggleLive() {
+    setOpeningPreview(false)
+    if (state.playing) state.pause()
+    else state.play()
+  }
+
   const view = { city: state.city, run: state.run, forecasts: state.forecasts, metrics: state.metrics }
   const demo = state.demoStep === null ? undefined : (cityTour?CITY_TOUR:DEMO)[state.demoStep]
   const contents = {
@@ -209,10 +217,10 @@ function Workspace({ city }: { readonly city: GeographicCity }) {
       updateFilters={state.updateFilters} selectedBinId={state.selectedBinId} selectBin={state.selectBin}
       selectedTruckId={state.selectedTruckId} selectTruck={state.selectTruck} plan={state.plan ?? state.run.plans.at(-1) ?? null}
       replay={state.replay} startReplay={state.startReplay} updateReplay={state.updateReplay}
-      tape={state.tape} toggleLive={state.playing?state.pause:state.play} changeSpeed={state.setSpeed}
+      tape={state.tape} openingPreview={openingPreview} toggleLive={toggleLive} onOpenRoutes={()=>navigate('routes')} changeSpeed={state.setSpeed}
       startCityTour={startCityTour} tourStep={cityTour?state.demoStep:null} clearReplay={state.clearReplay} livePlaying={state.playing} liveSpeed={state.preferences.speed} />,
     routes: <Routes {...view} policy={state.previewPolicy} setPolicy={state.setPreviewPolicy}
-      plan={state.plan} previewRoutes={state.previewRoutes} selectedTruckId={state.selectedTruckId}
+      plan={state.plan ?? state.run.plans.at(-1) ?? null} previewRoutes={state.previewRoutes} selectedTruckId={state.selectedTruckId}
       selectTruck={state.selectTruck} onInspectBin={inspectBin} onOpenMap={() => navigate('twin')}
       startReplay={(timeline) => { state.startReplay(timeline); navigate('twin') }} />,
     comparison: <Comparison city={state.city} config={state.comparisonConfig} configure={state.configureComparison}
@@ -227,8 +235,8 @@ function Workspace({ city }: { readonly city: GeographicCity }) {
       scenario={state.preferences.scenario} scenarioChanged={state.configureScenario}
       livePolicy={state.preferences.livePolicy} policyChanged={state.setLivePolicy}
       playing={state.playing} speed={state.preferences.speed} hasEnded={state.run.snapshot.minute >= state.tape.endMinute}
-      togglePlaying={state.playing ? state.pause : state.play} changeSpeed={state.setSpeed} step={state.step}
-      reset={state.demoStep === null ? state.reset : cityTour ? startCityTour : startDemo} startDemo={startDemo}>
+      togglePlaying={toggleLive} changeSpeed={state.setSpeed} step={() => { setOpeningPreview(false); state.step() }}
+      reset={state.demoStep === null ? () => { setOpeningPreview(false); state.reset() } : cityTour ? startCityTour : startDemo} startDemo={startDemo}>
       {state.error && <div className="app-error" role="alert"><CircleAlert size={16} />{state.error}
         <button className="icon-button" aria-label="Dismiss error" onClick={state.clearError}><X size={16} /></button></div>}
       {demo && state.demoStep !== null && <section aria-label="Demo guide" className="demo-guide">
@@ -242,10 +250,9 @@ function Workspace({ city }: { readonly city: GeographicCity }) {
       </section>}
       <ErrorBoundary key={state.city.id + page}>
         <Suspense fallback={<div className="view-message" role="status"><LoaderCircle size={22} />Loading workspace…</div>}>
-          <m.div key={page} data-workspaces-ready={workspacesReady ? 'true' : undefined}
-            initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .18 }}>
+          <div key={page} data-workspaces-ready={workspacesReady ? 'true' : undefined}>
             {contents[page]}
-          </m.div>
+          </div>
         </Suspense>
       </ErrorBoundary>
     </AppShell>

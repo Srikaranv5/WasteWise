@@ -60,7 +60,7 @@ export interface MapSceneProps {
   readonly layers: MapLayers
   readonly topDown: boolean
   readonly living: {
-    fillAt:(id:string,minute:number)=>number; quality:Preset; count:number; trafficPlaying:boolean; resetKey:object; cameraMode:CameraMode
+    stagePreview:boolean; fillAt:(id:string,minute:number)=>number; quality:Preset; count:number; trafficPlaying:boolean; resetKey:object; cameraMode:CameraMode
     onExplore:()=>void; report:(report:GraphicsReport)=>void; status:boolean
   }
 }

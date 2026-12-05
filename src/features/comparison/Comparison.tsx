@@ -146,6 +146,11 @@ export default function Comparison({ city, config, configure, result, running, r
         <PanelHeading title="Comparison results" description={`${result.config.name} · ${result.config.durationDays} simulated days · demand seed ${result.config.demandSeed}`}
           action={<Badge>Simulated results</Badge>} />
         {result.dataset && <p className="analytics-small">{result.dataset.regionName} public litter pilot. Read operating cost and overflow alongside missed required collections and unassigned urgent bins.</p>}
+        <details className="comparison-assumptions"><summary>Scenario and calculation assumptions</summary>
+          <p>{config.durationDays} days · {config.name} · {city.metadata.regionName}</p>
+          <p>Both policies use the same demand seed, dispatch calendar and fleet. Truck capacity is {formatNumber(config.assumptions.truckCapacityL)} L.</p>
+          <p>Fuel is estimated from recorded distance. Cost combines fuel and modeled labor. CO₂ uses estimated fuel and the configured tailpipe emissions factor.</p>
+        </details>
         <div className="comparison-summary">
           {[metrics[0], metrics[3], metrics[4]].map((metric) => <article className="comparison-summary-item" key={metric.key}>
             <span>{metric.label}</span>
@@ -176,14 +181,14 @@ export default function Comparison({ city, config, configure, result, running, r
             <div className="analytics-chart analytics-chart-tall" aria-label={`Bar chart for ${chartMetric.label}`}>
               <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 240, height: 230 }}>
                 <BarChart data={[{ metric: chartMetric.label, traditional: result.traditional[displayedKey], adaptive: result.adaptive[displayedKey] }]}
-                  margin={{ top: 8, right: 8, left: -10, bottom: 10 }} barGap={10} barSize={46}>
-                  <CartesianGrid stroke="#293b48" strokeDasharray="4 4" vertical={false} />
-                  <XAxis dataKey="metric" hide />
-                  <YAxis tick={{ fill: '#a0abbc', fontSize: 11 }} tickLine={false} axisLine={false} />
+                  layout="vertical" margin={{ top: 8, right: 16, left: 14, bottom: 10 }} barGap={10} barSize={24}>
+                  <CartesianGrid stroke="var(--border)" strokeDasharray="4 4" horizontal={false} />
+                  <XAxis type="number" domain={[0,'dataMax']} tick={{ fill:'var(--text-muted)',fontSize:12 }} tickLine={false} axisLine={false}/>
+                  <YAxis type="category" dataKey="metric" hide />
                   <Tooltip cursor={{ fill: '#243847' }} contentStyle={tooltipStyle}
                     formatter={(value) => metricValue(chartMetric, Number(value))} />
-                  <Bar name="Traditional" dataKey="traditional" fill={traditionalColor} radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                  <Bar name="WasteWise adaptive" dataKey="adaptive" fill={adaptiveColor} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                  <Bar name="Traditional" dataKey="traditional" fill={traditionalColor} radius={[0, 4, 4, 0]} isAnimationActive={false} />
+                  <Bar name="WasteWise adaptive" dataKey="adaptive" fill={adaptiveColor} radius={[0, 4, 4, 0]} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -95,6 +95,14 @@ export default function Overview({ city, run, forecasts, metrics, comparison, on
     <PageHeading title="Operations overview" description="Monitor your simulated waste network and collection activity."
       action={<Badge tone="accent"><Radio size={13} /> Live simulation</Badge>} />
 
+    <div className="analytics-metrics">
+      <Metric icon={<TriangleAlert size={15} />} label="Critical bins" value={formatInteger(network.critical)} detail="At least 90% full" tone={network.critical > 0 ? 'critical' : undefined} />
+      <Metric icon={<CircleGauge size={15} />} label="Simulated average fill"
+        value={formatPercent(network.average)} detail="Across modeled receptacles" />
+      <Metric icon={<Truck size={15} />} label="Active trucks" value={`${activeTrucks} / ${trucks.length}`} detail="Traveling or servicing a bin" />
+      <Metric icon={<Route size={15} />} label="Distance traveled" value={formatPrecise(metrics.distanceKm)} unit="km" detail="Completed road travel" />
+    </div>
+
     <div className="analytics-split">
       <section className="analytics-panel overview-map">
         <PanelHeading title="City network" description={`${city.name} · ${city.metadata.regionName}`}
@@ -140,18 +148,15 @@ export default function Overview({ city, run, forecasts, metrics, comparison, on
       </section>
     </div>
 
+    <details className="overview-secondary"><summary>More operating measures</summary>
     <div className="analytics-metrics">
       <Metric icon={<Boxes size={15} />} label="Modeled targets" value={formatInteger(city.bins.length)}
         detail={`${city.metadata.coverage.documentedBins} documented locations`} />
-      <Metric icon={<TriangleAlert size={15} />} label="Critical bins" value={formatInteger(network.critical)} detail="At least 90% full" tone={network.critical > 0 ? 'critical' : undefined} />
-      <Metric icon={<CircleGauge size={15} />} label="Simulated average fill"
-        value={formatPercent(network.average)} detail="Across modeled receptacles" />
-      <Metric icon={<Truck size={15} />} label="Active trucks" value={`${activeTrucks} / ${trucks.length}`} detail="Traveling or servicing a bin" />
-      <Metric icon={<Route size={15} />} label="Distance traveled" value={formatPrecise(metrics.distanceKm)} unit="km" detail="Completed road travel" />
       <Metric icon={<Fuel size={15} />} label="Estimated fuel" value={formatPrecise(metrics.fuelL)} unit="L" detail="Modeled fuel consumption" />
       <Metric icon={<Trash2 size={15} />} label="Waste collected" value={formatInteger(metrics.collectedL)} unit="L" detail="Recorded bin pickups" />
       <Metric icon={<TriangleAlert size={15} />} label="Overflow volume" value={formatInteger(metrics.overflowL)} unit="L" detail="Rejected by full bins" tone={metrics.overflowL > 0 ? 'warning' : undefined} />
     </div>
+    </details>
 
     <div className="analytics-split">
       <section className="analytics-panel analytics-panel-content">

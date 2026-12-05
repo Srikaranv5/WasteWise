@@ -31,3 +31,6 @@
 - The recorded-event inspector shows the last few collections and the latest recorded overflow. A paused replay can be scrubbed in either direction. Pausing the live simulation or replay freezes the city animation.
 - Browser power preference is a request. Adapter selection belongs to the browser and operating system. A software WebGL renderer starts at Performance. WebGL loss falls back to the local Toronto 2D map. The former Harbor City environment was removed in the Toronto-only release.
 - The 1080p target applies to the presentation GPU. The milestone tracker distinguishes measured Mac performance and outstanding Windows/RTX sign-off. The browser does not expose a reliable dedicated-VRAM capacity measurement.
+
+- M21’s opening traffic preview is independent of the paused waste clock. It turns off after navigation or direct clock interaction. A reduced-motion preference disables the opening preview animation.
+- The Toronto-only release provides dataset retry and Toronto 2D fallback. Harbor City and city switching remain outside this release.

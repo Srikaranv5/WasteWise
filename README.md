@@ -18,7 +18,7 @@ npm ci
 npm run dev
 ```
 
-The app opens on the Toronto operations overview. Digital Twin opens the map with the bundled dataset. The app runs without an internet connection after setup.
+The app opens in City with a daylight Toronto traffic preview and a paused waste clock. Overview and the other workspaces are available from the navigation rail. The app runs without an internet connection after setup.
 
 ## What it does
 
@@ -30,6 +30,8 @@ The app opens on the Toronto operations overview. Digital Twin opens the map wit
 - **Demo mode:** a six-step guided walkthrough that starts from the same city, clock, settings, and fill levels every time. See the [demo script](docs/DEMO_SCRIPT.md).
 
 ## Living Toronto
+
+The desktop workspace is the primary presentation layout. Start with Balanced at 1920×1080.
 
 Open **Digital Twin → 3D City → Living Toronto tour**. The tour starts at 09:00, with civilian traffic moving on the imported Toronto streets. Inspect a bin, preview an adaptive route, follow a recorded truck into its first stop, and compare the two collection policies. The original six-step overview demo remains available in the sidebar.
 

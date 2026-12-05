@@ -131,10 +131,15 @@ export default function Settings({ assumptions, updateAssumptions, error, city, 
     <PageHeading title="Settings and Methodology" description="Configure the operating model and inspect how estimates are calculated."
       action={<Badge tone="accent"><BookOpen size={13} /> Simulation model</Badge>} />
 
-    <AssumptionsForm key={fields.map(({ name }) => assumptions[name]).join('|')}
-      assumptions={assumptions} updateAssumptions={updateAssumptions} error={error} />
+    <nav className="section-links" aria-label="Settings sections">
+      <button onClick={()=>document.getElementById('operating-defaults')?.scrollIntoView()}>Operating costs and fleet</button>
+      <button onClick={()=>document.getElementById('toronto-settings')?.scrollIntoView()}>Toronto assumptions</button>
+      <button onClick={()=>document.getElementById('impact-calculations')?.scrollIntoView()}>Impact methodology</button>
+    </nav>
+    <div id="operating-defaults"><AssumptionsForm key={fields.map(({ name }) => assumptions[name]).join('|')}
+      assumptions={assumptions} updateAssumptions={updateAssumptions} error={error} /></div>
 
-    <section className="analytics-panel analytics-panel-content toronto-assumptions">
+    <section id="toronto-settings" className="analytics-panel analytics-panel-content toronto-assumptions">
       <PanelHeading title="Toronto operating assumptions" description="Applies to both policies. Changes restart the simulated run." />
       <label className="analytics-label">Modeled dispatch time (Toronto)
         <input className="analytics-input" type="time" value={formatClock(dispatchMinuteOfDay)}
@@ -150,7 +155,7 @@ export default function Settings({ assumptions, updateAssumptions, error, city, 
 
     <SourceTransparency city={city} />
 
-    <section className="analytics-panel analytics-panel-content">
+    <section id="impact-calculations" className="analytics-panel analytics-panel-content">
       <PanelHeading title="Impact calculations" description="Charts and live metrics share these formulas and the same simulation ledger." />
       <dl className="settings-calculations">
         <div><dt>Completed distance</dt><dd>Sum of completed road-leg lengths in kilometers.</dd></div>

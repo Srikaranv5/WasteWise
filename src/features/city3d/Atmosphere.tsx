@@ -166,7 +166,11 @@ export function FrameMeter({ active, onReport }: { active: boolean; onReport: (d
     sample.seconds += delta
     sample.frames++
     if (sample.seconds >= 2) {
-      onReport({ fps: Math.round(sample.frames / sample.seconds), renderer })
+      onReport({
+        fps: Math.round(sample.frames / sample.seconds), renderer,
+        calls: gl.info.render.calls, triangles: gl.info.render.triangles,
+        geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
+      })
       sample.seconds = 0
       sample.frames = 0
     }
@@ -227,10 +231,13 @@ export function ContactAndBloom() {
     r.uniforms.pixel.value.set(1 / r.size.x, 1 / r.size.y)
     r.uniforms.near.value = camera.near
     r.uniforms.far.value = camera.far
+    gl.info.autoReset = false
+    gl.info.reset()
     gl.setRenderTarget(r.target)
     gl.render(scene, camera)
     gl.setRenderTarget(null)
     gl.render(r.scene, r.camera)
+    gl.info.autoReset = true
   }, 1)
   return null
 }

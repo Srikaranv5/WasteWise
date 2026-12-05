@@ -71,7 +71,7 @@ function ThreeView({ scene }: { scene: MapSceneProps }) {
   )
 }
 
-function BinDetails({ bin, data }: { bin: BinSpec; data: CityWorkspaceProps }) {
+function BinDetails({ bin, data, focus, openRoutes, history }: { bin: BinSpec; data: CityWorkspaceProps; focus?:()=>void;openRoutes?:()=>void; history?:readonly number[] }) {
   const state = data.run.snapshot.bins[bin.id]
   const forecast = data.forecasts[bin.id]
   const district = data.city.districts.find((item) => item.id === bin.districtId)
@@ -99,17 +99,6 @@ function BinDetails({ bin, data }: { bin: BinSpec; data: CityWorkspaceProps }) {
           <X size={16} />
         </button>
       </div>
-      {details && <div className="ww-bin-provenance">
-        <h3>{details.provenance === 'estimated' ? 'Estimated receptacle location' : 'Documented receptacle location'}</h3>
-        <p>{details.street ?? 'Street litter receptacle'} · Asset type {details.receptacleType}</p>
-        {site && <p><a href={site.sourceUrl} target="_blank" rel="noreferrer">{site.title}</a> · {details.sourceRecordId}</p>}
-        <p>Illustrative street furniture · Modeled waste stream</p>
-        <p>Recorded point {details.originalPosition[1].toFixed(5)}° N, {Math.abs(details.originalPosition[0]).toFixed(5)}° W</p>
-        <p>{liters.format(details.snapDistanceMetres)} m to modeled road access</p>
-        <p>{details.collectionFrequency
-          ? `Published frequency: ${details.collectionFrequency.daysPerWeek} service days/week`
-          : `Modeled frequency: ${profile?.serviceProfile === 'public-litter' ? profile.fallbackDaysPerWeek : '—'} service days/week`}</p>
-      </div>}
       <div className="ww-city-fill-label"><span>{details ? 'Simulated fill' : 'Current fill'}</span><strong>{Math.round(fraction * 100)}%</strong></div>
       <div className="ww-city-fill-bar" role="progressbar" aria-label="Current fill" aria-valuenow={Math.round(fraction * 100)}>
         <span style={{ width: `${Math.min(1, fraction) * 100}%`, background: fillColor(fraction) }} />
@@ -130,6 +119,26 @@ function BinDetails({ bin, data }: { bin: BinSpec; data: CityWorkspaceProps }) {
           {forecast.reasons.length > 0 && <ul className="ww-city-reasons">{forecast.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
         </>
       )}
+      {history && history.length > 1 && <details className="bin-fill-history">
+        <summary>Recent fill history</summary>
+        <ol aria-label="Simulated fill history">{history.map((fill,index) => <li key={index}>
+          <span>{index === history.length - 1 ? 'Latest' : (history.length - 1 - index) + ' h ago'}</span>
+          <progress aria-label={'Simulated fill, sample ' + (index + 1)} value={Math.round(fill * 100)} max={100} /><strong>{Math.round(fill * 100)}%</strong>
+        </li>)}</ol>
+      </details>}
+      <div className="bin-actions">{focus&&<button className="ww-city-text-button" onClick={focus}><Crosshair size={14}/> Focus bin</button>}
+        {assignedTruck&&openRoutes&&<button className="ww-city-text-button" onClick={openRoutes}>View fleet routes <ChevronRight size={14}/></button>}</div>
+      {details && <details className="ww-bin-provenance" open><summary>Location and provenance</summary>
+        <h3>{details.provenance === 'estimated' ? 'Estimated receptacle location' : 'Documented receptacle location'}</h3>
+        <p>{details.street ?? 'Street litter receptacle'} · Asset type {details.receptacleType}</p>
+        {site && <p><a href={site.sourceUrl} target="_blank" rel="noreferrer">{site.title}</a> · {details.sourceRecordId}</p>}
+        <p>Illustrative street furniture · Modeled waste stream</p>
+        <p>Recorded point {details.originalPosition[1].toFixed(5)}° N, {Math.abs(details.originalPosition[0]).toFixed(5)}° W</p>
+        <p>{liters.format(details.snapDistanceMetres)} m to modeled road access</p>
+        <p>{details.collectionFrequency
+          ? `Published frequency: ${details.collectionFrequency.daysPerWeek} service days/week`
+          : `Modeled frequency: ${profile?.serviceProfile === 'public-litter' ? profile.fallbackDaysPerWeek : '—'} service days/week`}</p>
+      </details>}
       <h3>Recent collections</h3>
       {collection.length === 0 ? <p>Collection history will appear here after service.</p> : (
         <ul className="ww-city-history">
@@ -211,6 +220,8 @@ function GeographicFilters({ city, filters, updateFilters }: Pick<CityWorkspaceP
 }
 
 interface LivingCityProps extends CityWorkspaceProps {
+  readonly openingPreview: boolean
+  readonly onOpenRoutes: () => void
   readonly tape: DemandTape
   readonly toggleLive: () => void
   readonly changeSpeed: (speed: number) => void
@@ -230,6 +241,7 @@ export default function CityWorkspace(data: LivingCityProps) {
   const [quality,setQuality]=useState<Preset>('Balanced')
   const [density,setDensity]=useState<number>(PRESETS.Balanced.count)
   const [trafficPlaying,setTrafficPlaying]=useState(true)
+  const [explorerOpen, setExplorerOpen] = useState(false)
   const [status,setStatus]=useState(true)
   const [cameraMode,setCameraMode]=useState<CameraMode>('overview')
   const [report,setReport]=useState<GraphicsReport>({fps:0,renderer:''})
@@ -273,7 +285,7 @@ export default function CityWorkspace(data: LivingCityProps) {
     if(data.tourStep===0){setCameraMode('overview');setTrafficPlaying(true);setResetCount(c=>c+1)}
     if(data.tourStep===1)setCameraMode('bin')
     if(data.tourStep===3)setCameraMode('follow')
-  },[data.tourStep])
+  },[data.tourStep,run.config])
   const { metadata } = city
   const reducedMotion = useReducedCityMotion()
   const nodes = useMemo(() => new Map(city.nodes.map((node) => [node.id, node])), [city.nodes])
@@ -318,6 +330,13 @@ export default function CityWorkspace(data: LivingCityProps) {
       parked: { x: depot.x + (index - 1) * 0.008, y: depot.y },
     }))
   }, [city, nodes, run, selectedTruckId, timeline, visualLatencyMinutes])
+  const fillHistory = useMemo(() => {
+    if (!selectedBin) return undefined
+    const hours = Math.min(5, Math.floor(minute / 60))
+    const read = visualFill(displayRun, data.tape, minute, (hours + 1) * 60)
+    return Array.from({ length: hours + 1 }, (_, index) =>
+      Math.min(1, read(selectedBin.id, minute - (hours - index) * 60) / selectedBin.capacityL))
+  }, [selectedBin, minute, displayRun, data.tape])
   const localTime=torontoClock(city.metadata.collection.startDate,minute)
   const servicing=trucks.flatMap(t=>t.timeline?.route.stops.filter(s=>minute>=s.arrivalMinute&&minute<s.arrivalMinute+s.serviceMinutes).map(s=>t.id+' · '+s.binId)??[])
   const activeTrucks=trucks.filter(t=>t.timeline&&minute>=t.timeline.startMinute&&minute<t.timeline.endMinute).length
@@ -326,10 +345,12 @@ export default function CityWorkspace(data: LivingCityProps) {
     if(value==='follow'&&!selectedTruckId)selectTruck(trucks.find(t=>t.timeline)?.id??trucks[0].id)
     setTopDown(false);setCameraMode(value);setResetCount(v=>v+1)
   }
+  const stagePreview = data.openingPreview && !reducedMotion && !playing && !replayActive
+  const showExplorer = explorerOpen || Boolean(selectedBin)
   const scene: MapSceneProps = {
     city, nodes, markers: visibleMarkers, selectedBinId, onSelectBin: selectBin, onSelectTruck: selectTruck,
     routes, trucks, resetCount, animated: playing && !reducedMotion, reducedMotion, readClock, layers, topDown,
-    living:{fillAt,quality,count:effectiveCount,trafficPlaying,resetKey:run.config,cameraMode,onExplore:()=>setCameraMode('free'),report:onReport,status},
+    living:{stagePreview,fillAt,quality,count:effectiveCount,trafficPlaying,resetKey:run.config,cameraMode,onExplore:()=>setCameraMode('free'),report:onReport,status},
   }
   function toggleLayer(layer: keyof MapLayers) {
     setLayers((previous) => ({ ...previous, [layer]: !previous[layer],
@@ -342,20 +363,24 @@ export default function CityWorkspace(data: LivingCityProps) {
     <div className="ww-city">
       <header className="ww-city-heading">
         <div>
-          <div className="ww-city-caption"><Layers3 size={15} /> {metadata.regionName}</div>
-          <h1>Digital Twin</h1>
+          <div className="ww-city-caption"><Layers3 size={15} /> Toronto pilot</div>
+          <h1 aria-label="Digital Twin">{metadata.regionName}</h1>
           <p>Real Toronto geography · Simulated traffic and waste operations</p>
         </div>
+        <div className="ww-city-heading-actions">
+          <button className="app-button" type="button" aria-expanded={showExplorer} aria-controls="bin-explorer"
+            onClick={() => { if (showExplorer) selectBin(null); setExplorerOpen(!showExplorer) }}>
+            <Search size={15}/> {showExplorer?'Hide bin explorer':'Bin explorer'}</button>
         <div className="ww-city-mode" aria-label="City view">
           <button type="button" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}><MapIcon size={16} /> 2D Map</button>
           <button type="button" aria-pressed={mode === '3d'} onClick={() => setMode('3d')}><Box size={16} /> 3D City</button>
-        </div>
+        </div></div>
       </header>
 
-      <div className="ww-city-layout">
+      <div className="ww-city-layout" data-inspector={showExplorer}>
         <section ref={card} className={'ww-city-map-card'+(fullscreen?' ww-city-fullscreen':'')} aria-label="City visualization">
           <div className="ww-city-map-toolbar">
-            <span><MapPin size={16} /> {city.name}</span>
+
             <div>
               <label className="ww-city-route-control">
                 <Truck size={15} aria-hidden="true" />
@@ -368,7 +393,6 @@ export default function CityWorkspace(data: LivingCityProps) {
                 <Crosshair size={16} /><span>Reset view</span>
               </button>
             </div>
-          </div>
           {mode==='3d'&&<div className="ww-city-controls">
             <label>Camera <select aria-label="City camera" value={cameraMode} onChange={event=>chooseCamera(event.target.value as CameraMode)}>
               <option value="overview">Overview</option><option value="free">Free exploration</option><option value="street">Street level</option>
@@ -394,11 +418,11 @@ export default function CityWorkspace(data: LivingCityProps) {
                 <small>{report.renderer} {report.fps>0&&(' · '+report.fps+' FPS')} · {quality}{quality!==preset?' (automatically reduced)':''}</small>
               </>}
             </div>
-          </details>
+          </details></div>
           <div className="ww-city-map-stage" aria-label={mode === '3d' ? '3D city view' : '2D city map'} role="region">
             {mode === '2d' ? <Map2D {...scene} /> : <ThreeView scene={scene} />}
-            {mode==='3d'&&<div className="ww-living-hud" data-quality={quality} data-cars={effectiveCount} aria-label="City activity">
-              <strong>{localTime.time} · {replayActive?'Replay':'Toronto'} · {playing?'Running':'Paused'}</strong>
+            {mode==='3d'&&<div className="ww-living-hud" data-quality={quality} data-cars={effectiveCount} data-calls={report.calls} data-triangles={report.triangles} data-geometries={report.geometries} data-textures={report.textures} aria-label="City activity">
+              <strong>{localTime.time} · {replayActive?'Route replay':stagePreview?'Traffic preview':'Waste simulation'} · {playing?'Running':'Paused'}</strong>
               <span>{effectiveCount} cars · {activeTrucks} active trucks · {city.bins.length} bins · {city.bins.filter(b=>displayRun.snapshot.bins[b.id].fillL>=b.capacityL*.9).length} critical</span>
               {servicing.length>0&&<span>Servicing {servicing.join(', ')}</span>}
               <div><button aria-label={playing?'Pause city':'Play city'} onClick={() => {
@@ -409,7 +433,7 @@ export default function CityWorkspace(data: LivingCityProps) {
               <select aria-label="City clock speed" value={replay?.speed??liveSpeed} onChange={e=>replay?data.updateReplay({speed:Number(e.target.value)}):data.changeSpeed(Number(e.target.value))}>
                 {[1,2,4,8].map(v=><option key={v} value={v}>{v}×</option>)}</select></div>
             </div>}
-            {fullscreen&&selectedBin&&<div className="ww-fullscreen-details"><BinDetails bin={selectedBin} data={{...data,run:displayRun,forecasts}}/></div>}
+            {fullscreen&&selectedBin&&<div className="ww-fullscreen-details"><BinDetails bin={selectedBin} history={fillHistory} data={{...data,run:displayRun,forecasts}}/></div>}
             <div className="ww-map-attribution">
               <a href={metadata.sources[0]?.licenceUrl} target="_blank" rel="noreferrer">{metadata.sources[0]?.attribution}</a>
             </div>
@@ -436,8 +460,11 @@ export default function CityWorkspace(data: LivingCityProps) {
           )}
         </section>
 
-        <aside className="ww-city-drawer" aria-label="Bin explorer">
+        <aside id="bin-explorer" className="ww-city-drawer" hidden={!showExplorer} aria-label="Bin explorer">
           <div className="ww-city-panel-heading"><h2>Bin explorer</h2><span>{markers.length} / {city.bins.length}</span></div>
+          {selectedBin && <BinDetails bin={selectedBin} history={fillHistory} data={{...data,run:displayRun,forecasts}}
+            focus={mode==='3d'?()=>chooseCamera('bin'):undefined}
+            openRoutes={()=>{selectTruck((plan?.routes.find(route=>route.stops.some(stop=>stop.binId===selectedBin.id)))?.truckId??null);data.onOpenRoutes()}} />}
           <div className="ww-city-filters">
             <div className="ww-city-search"><Search size={16} /><input type="search" aria-label="Search bins" placeholder="Search ID or street…" value={filters.search}
               onChange={(event) => updateFilters({ search: event.currentTarget.value })} /></div>
@@ -469,7 +496,6 @@ export default function CityWorkspace(data: LivingCityProps) {
             </div>
             <GeographicFilters city={city} filters={filters} updateFilters={updateFilters} />
           </div>
-          {selectedBin && <BinDetails bin={selectedBin} data={{...data,run:displayRun,forecasts}} />}
           <div className="ww-city-directory">
             {markers.length === 0 ? (
               <div className="ww-city-empty" role="status"><CircleDot size={19} /><p>No bins match these filters.</p>

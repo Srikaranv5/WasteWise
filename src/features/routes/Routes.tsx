@@ -15,6 +15,7 @@ export default function Routes({
   city, run, plan, policy, forecasts, setPolicy, previewRoutes, selectedTruckId,
   selectTruck, onInspectBin, onOpenMap, startReplay,
 }: RoutesProps) {
+  const recordedPlan = Boolean(plan && run.plans.includes(plan))
   const specs = fleet(run.config.assumptions)
   const selectedRoute = plan?.routes.find((route) => route.truckId === selectedTruckId) ?? plan?.routes[0]
   const selectedSpec = specs.find((truck) => truck.id === selectedRoute?.truckId)
@@ -48,10 +49,17 @@ export default function Routes({
       </div>
     </section>
 
+    <div className="route-fleet-strip" aria-label="Operational fleet">
+      {specs.map(spec => {
+        const status = run.snapshot.trucks[spec.id]?.status
+        return <article key={spec.id}><Truck size={15} style={{color:truckColor(spec.id)}}/><strong>{spec.id}</strong>
+          <span>{status==='service'?'Collecting':status==='travel'?'En route':'Available'}</span></article>
+      })}
+    </div>
     {plan ? <>
       <section className="analytics-panel analytics-panel-content">
-        <PanelHeading title="Planned fleet" description={`Preview for ${formatTime(plan.dispatchMinute)} · ${previewStops} stops · ${formatPrecise(previewDistance)} km`}
-          action={<Badge>Preview only</Badge>} />
+        <PanelHeading title={recordedPlan ? "Dispatched fleet" : "Planned fleet"} description={`Preview for ${formatTime(plan.dispatchMinute)} · ${previewStops} stops · ${formatPrecise(previewDistance)} km`}
+          action={<Badge>{recordedPlan ? "Recorded dispatch" : "Preview only"}</Badge>} />
         <div className="routes-fleet">
           {specs.map((spec) => {
             const route = plan.routes.find((item) => item.truckId === spec.id)

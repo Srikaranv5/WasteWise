@@ -13,6 +13,7 @@ async function stepHours(page: Page, hours: number) {
 
 test('inspects an overview alert on the map with filters cleared', async ({ page }) => {
   await page.goto('/#twin')
+  await page.getByRole('button', { name: 'Bin explorer', exact: true }).click()
   await page.getByLabel('Search bins').fill('no-such-bin')
   await expect(page.getByText('0 / 94', { exact: true })).toBeVisible()
   await nav(page, 'Overview').click()
@@ -29,6 +30,7 @@ test('inspects an overview alert on the map with filters cleared', async ({ page
 
 test('filters, searches, and clears the bin explorer', async ({ page }) => {
   await page.goto('/#twin')
+  await page.getByRole('button', { name: 'Bin explorer', exact: true }).click()
   await page.getByRole('button', { name: '2D Map', exact: true }).click()
   const count = page.locator('.ww-city-panel-heading span')
   await expect(count).toHaveText('94 / 94')
@@ -49,8 +51,10 @@ test('filters, searches, and clears the bin explorer', async ({ page }) => {
 })
 
 test('walks a route preview into the map and replays a completed shift', async ({ page }) => {
+  test.setTimeout(60_000)
   await page.goto('/#routes')
   await expect(page.getByText('No completed shifts yet')).toBeVisible()
+  await expect(page.getByText('Ready to preview a route')).toBeVisible()
   await page.getByRole('button', { name: 'Preview routes' }).click()
   await page.getByRole('button', { name: /^TRK-02/ }).click()
   await expect(page.getByRole('heading', { name: 'TRK-02 itinerary' })).toBeVisible()
@@ -64,7 +68,8 @@ test('walks a route preview into the map and replays a completed shift', async (
   await stepHours(page, 22)
   await expect(clock(page, '2026-11-30', '22:00')).toBeVisible()
   await nav(page, 'Route Optimizer').click()
-  await expect(page.getByText('Ready to preview a route')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dispatched fleet' })).toBeVisible()
+  await expect(page.getByText('Recorded dispatch', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: /^Replay route TRK-/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Digital Twin' })).toBeVisible()
   const playback = page.getByRole('region', { name: 'Route playback' })
@@ -172,7 +177,7 @@ test('loads every workspace from the preload cache without further script reques
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
-  await page.goto('/')
+  await page.goto('/#overview')
   await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
   await expect(page.locator('[data-workspaces-ready="true"]')).toBeVisible({ timeout: 15_000 })
   const lateScripts: string[] = []

@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  Activity, ArrowRight, ChartNoAxesCombined, CircleHelp, Clock3, Database, Gauge, Layers3, Leaf,
+  Activity, ArrowRight, ChartNoAxesCombined, CircleHelp, Clock3, Database, Gauge, Layers3, PanelLeftClose, PanelLeftOpen,
   Map, Menu, Pause, Play, RotateCcw, Route, Settings2, SkipForward, X,
 } from 'lucide-react'
 import type { Policy } from '../domain/model'
@@ -11,11 +11,11 @@ import { torontoClock } from '../engine/simulation/calendar'
 import type { LiveScenario } from '../state/persistence'
 
 export const NAVIGATION = [
-  { page: 'overview', title: 'Overview', icon: Gauge },
-  { page: 'twin', title: 'Digital Twin', icon: Layers3 },
-  { page: 'routes', title: 'Route Optimizer', icon: Route },
-  { page: 'comparison', title: 'Strategy Comparison', icon: ChartNoAxesCombined },
-  { page: 'settings', title: 'Settings and Methodology', icon: Settings2 },
+  { page: 'twin', title: 'Digital Twin', label: 'City', icon: Layers3 },
+  { page: 'overview', title: 'Overview', label: 'Overview', icon: Gauge },
+  { page: 'routes', title: 'Route Optimizer', label: 'Fleet & Routes', icon: Route },
+  { page: 'comparison', title: 'Strategy Comparison', label: 'Insights', icon: ChartNoAxesCombined },
+  { page: 'settings', title: 'Settings and Methodology', label: 'Settings', icon: Settings2 },
 ] as const
 
 export function virtualTime(minute: number) {
@@ -48,6 +48,8 @@ interface Props {
 
 export default function AppShell(props: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const resetDialog = useRef<HTMLDialogElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const mainRef = useRef<HTMLElement>(null)
@@ -105,7 +107,8 @@ export default function AppShell(props: Props) {
       closeMenu('menu')
     }
     if (event.key === 'Tab') {
-      const controls = event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+      const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'))
+        .filter((control) => control.getClientRects().length > 0)
       const first = controls[0]
       const last = controls[controls.length - 1]
       if (event.shiftKey && event.target === first) {
@@ -118,7 +121,7 @@ export default function AppShell(props: Props) {
     }
   }
 
-  return <div className="app-shell">
+  return <div className="app-shell" data-page={props.page} data-expanded={expanded}>
     <a className="skip-link" href="#main-content" inert={menuOpen} onClick={(event) => {
       event.preventDefault()
       mainRef.current?.focus()
@@ -128,8 +131,8 @@ export default function AppShell(props: Props) {
       role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined}
       aria-label={menuOpen ? 'Workspace navigation' : undefined} onKeyDown={handleMenuKey}>
       <div className="sidebar-header">
-        <a className="brand" href="#overview" onClick={(event) => followLink(event, 'overview')}>
-          <span className="brand-icon"><Leaf size={22} strokeWidth={2.5} aria-hidden="true" /></span>
+        <a className="brand" href="#twin" aria-label="WasteWise City" onClick={(event) => followLink(event, 'twin')}>
+          <img className="brand-icon" src={import.meta.env.BASE_URL + 'wastewise.svg'} alt="" />
           <span className="brand-copy"><strong>WasteWise</strong><small>City waste operations</small></span>
         </a>
         {menuOpen && <button className="icon-button sidebar-close" aria-label="Close navigation" onClick={() => closeMenu('menu')}>
@@ -142,14 +145,17 @@ export default function AppShell(props: Props) {
         <span className="city-indicator" aria-hidden="true" />
       </div>
       <nav aria-label="Main navigation" className="sidebar-nav">
-        <span className="nav-label">Workspace</span>
-        {NAVIGATION.map(({ page, title, icon: Icon }) => (
-          <a key={page} href={'#' + page} aria-current={props.page === page ? 'page' : undefined}
-            onClick={(event) => followLink(event, page)}><Icon size={17} aria-hidden="true" />{title}</a>
+
+        {NAVIGATION.map(({ page, title, label, icon: Icon }) => (
+          <a key={page} href={'#' + page} title={label} aria-label={title} aria-current={props.page === page ? 'page' : undefined}
+            onClick={(event) => followLink(event, page)}><Icon size={17} aria-hidden="true" /><span>{label}</span></a>
         ))}
       </nav>
       <div className="sidebar-bottom">
-        <button className="demo-launch" onClick={() => {
+        <button className="icon-button rail-toggle" aria-label={expanded?'Collapse sidebar':'Expand sidebar'} title={expanded?'Collapse sidebar':'Expand sidebar'} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
+          {expanded?<PanelLeftClose size={17}/>:<PanelLeftOpen size={17}/>}
+        </button>
+        <button className="demo-launch" aria-label="Demo mode" title="Demo mode" onClick={() => {
           if (menuOpen) closeMenu('main')
           else mainRef.current?.focus()
           props.startDemo()
@@ -168,7 +174,7 @@ export default function AppShell(props: Props) {
             aria-controls="application-navigation" aria-expanded={menuOpen} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
             <Menu size={20} aria-hidden="true" />
           </button>
-          <span className="breadcrumbs">Workspace <span aria-hidden="true">/</span> <strong>{active?.title}</strong></span>
+          <span className="breadcrumbs"><b>WasteWise</b><span aria-hidden="true">/</span><strong>{active?.label}</strong><span className="bar-environment">Toronto pilot</span></span>
           <span className="mobile-brand">WasteWise</span>
         </div>
         <div className="simulation-toolbar" role="group" aria-label="Simulation controls">
@@ -192,12 +198,18 @@ export default function AppShell(props: Props) {
               onChange={(event) => props.changeSpeed(Number(event.currentTarget.value))}>
               {[1, 2, 4, 8].map((speed) => <option key={speed} value={speed}>{speed}×</option>)}
             </select>
-            <button className="icon-button" aria-label="Reset simulation" title="Reset simulation" onClick={props.reset}>
+            <button className="icon-button" aria-label="Reset simulation" title="Reset simulation" onClick={() => props.minute > 0 ? resetDialog.current?.showModal() : props.reset()}>
               <RotateCcw size={15} aria-hidden="true" />
             </button>
           </div>
         </div>
       </header>
+      <dialog ref={resetDialog} className="reset-dialog" aria-labelledby="reset-title">
+        <h2 id="reset-title">Reset the simulation?</h2>
+        <p>This clears the current run and recorded routes. Saved settings stay available.</p>
+        <form method="dialog"><button className="icon-button" autoFocus>Cancel</button>
+          <button className="app-button" onClick={props.reset}>Reset run</button></form>
+      </dialog>
       <div className="context-bar">
         <div><span className="context-dot" />Real-world geography · Simulated waste operations</div>
         <div className="context-selectors">

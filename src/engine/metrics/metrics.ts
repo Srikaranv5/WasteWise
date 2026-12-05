@@ -8,6 +8,8 @@ export function calculateMetrics(snapshot: SimulationSnapshot, assumptions: Oper
     emissionsKg: fuelL * assumptions.emissionsKgPerL,
     operatingCost: fuelL * assumptions.fuelPricePerL + operatingMinutes / 60 * assumptions.laborCostPerHour,
     storedL: Object.values(snapshot.bins).reduce((stored, bin) => stored + bin.fillL, 0),
+    ...(snapshot.totals.missedService !== undefined && { missedService: snapshot.totals.missedService }),
+    ...(snapshot.totals.unassignedUrgent !== undefined && { unassignedUrgent: snapshot.totals.unassignedUrgent }),
   }
 }
 

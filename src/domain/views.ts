@@ -1,7 +1,8 @@
 import type {
-  City, ComparisonResult, Forecast, OperatingAssumptions, Policy, RoutePlan, RouteTimeline,
-  ScenarioConfig, SimulationRun, SustainabilityMetrics, WasteCategory, DistrictKind,
+  City, ComparisonResult, DemandAssumptions, Forecast, OperatingAssumptions, Policy, RoutePlan, RouteTimeline,
+  ScenarioConfig, SimulationRun, SustainabilityMetrics, WasteCategory, DistrictKind, Priority,
 } from './model'
+import type { LocationProvenance, ServiceProfile } from './datasets'
 
 export type Page = 'overview' | 'twin' | 'routes' | 'comparison' | 'settings'
 export type CityMode = '2d' | '3d'
@@ -11,6 +12,17 @@ export interface CityFilters {
   readonly district: DistrictKind | 'all'
   readonly category: WasteCategory | 'all'
   readonly fill: FillFilter
+  readonly priority?: Priority | 'all'
+  readonly provenance?: LocationProvenance | 'all'
+  readonly receptacle?: string
+  readonly frequency?: string
+  readonly serviceProfile?: ServiceProfile | 'all'
+  readonly serviceArea?: string
+}
+
+export const EMPTY_CITY_FILTERS: CityFilters = {
+  search: '', district: 'all', category: 'all', fill: 'all', priority: 'all',
+  provenance: 'all', receptacle: 'all', frequency: 'all', serviceProfile: 'all', serviceArea: 'all',
 }
 export interface ReplayState {
   readonly timelineId: string
@@ -58,6 +70,7 @@ export interface RoutesProps extends ViewData {
   readonly startReplay: (timeline: RouteTimeline) => void
 }
 export interface ComparisonProps {
+  readonly city?: City
   readonly config: ScenarioConfig
   readonly configure: (config: ScenarioConfig) => void
   readonly result: ComparisonResult | null
@@ -65,6 +78,11 @@ export interface ComparisonProps {
   readonly runComparison: () => void
 }
 export interface SettingsProps {
+  readonly city?: City
+  readonly dispatchMinuteOfDay?: number
+  readonly updateDispatchMinute?: (minute: number) => void
+  readonly demandAssumptions?: DemandAssumptions
+  readonly updateDemandAssumptions?: (values: DemandAssumptions) => void
   readonly assumptions: OperatingAssumptions
   readonly updateAssumptions: (values: OperatingAssumptions) => void
   readonly error: string | null

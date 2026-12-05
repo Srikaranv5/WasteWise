@@ -48,7 +48,7 @@ These roads support experiments. The model does not represent restricted turns, 
 
 ## Run the pilot
 
-From the `SustainableCity` application directory, use Node 22.23.5.
+From the project root, use Node 22.23.5.
 
 ```sh
 npm ci

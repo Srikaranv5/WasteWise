@@ -171,8 +171,7 @@ test('loads every workspace from the preload cache without further script reques
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(2_000)
+  await expect(page.locator('[data-workspaces-ready="true"]')).toBeVisible({ timeout: 15_000 })
   const lateScripts: string[] = []
   await page.route('**/*.js', (route) => { lateScripts.push(route.request().url()); return route.abort() })
   for (const [link, heading] of [

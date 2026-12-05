@@ -1,4 +1,4 @@
-import type { DemandEvent, OperatingAssumptions, ScenarioConfig, TruckSpec, WasteCategory } from './model'
+import type { City, DemandAssumptions, DemandEvent, OperatingAssumptions, ScenarioConfig, TruckSpec, WasteCategory } from './model'
 
 export const DEFAULT_CITY_SEED = 47031
 export const DAY_MINUTES = 1_440
@@ -13,6 +13,18 @@ export const DEFAULT_SCENARIO: ScenarioConfig = {
 export const FESTIVAL: DemandEvent = {
   id: 'harbor-festival', name: 'Harbor Festival', districtId: 'recreational',
   startMinute: 360, endMinute: 1_560, multiplier: 2.8,
+}
+export const TORONTO_DISPATCH_MINUTE = 1_200
+export const TORONTO_DEMAND: DemandAssumptions = {
+  binCapacityL: 150, startingFillScale: 1, rateScale: 1, hourlyVariation: 0.26, weekendMultiplier: 1.1,
+}
+export const TORONTO_EVENT: DemandEvent = {
+  id: 'riverside-demand-event', name: 'Riverside demand event', districtId: 'downtown',
+  startMinute: 1_080, endMinute: 1_680, multiplier: 2.8,
+}
+
+export function cityDemandEvent(city: City): DemandEvent {
+  return city.metadata?.datasetId === 'toronto' ? TORONTO_EVENT : FESTIVAL
 }
 export const CATEGORY_LABELS: Record<WasteCategory, string> = {
   general: 'General waste', recycling: 'Recycling', organic: 'Organic waste',

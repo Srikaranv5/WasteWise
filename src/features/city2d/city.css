@@ -106,7 +106,7 @@
 .ww-city-search:focus-within { border-color: var(--city-accent); }
 .ww-city-search input { width: 100%; background: transparent; color: var(--city-text); border: 0; min-height: 34px; font-size: 13px; }
 .ww-city-search input:focus-visible { outline: none; }
-.ww-city-filters > div:last-child { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ww-basic-filter-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ww-city-filters label { display: grid; gap: 3px; font-size: 11px; color: var(--city-muted); min-width: 0; }
 .ww-city-filters select { width: 100%; min-height: 32px; padding: 4px 4px; font-size: 12px; color: var(--city-text); border: 1px solid var(--city-line); border-radius: 5px; background: #0c151d; }
 .ww-city-directory { min-height: 112px; max-height: 330px; overflow-y: auto; scrollbar-color: #355064 transparent; padding: 4px 9px; }
@@ -178,3 +178,17 @@
 @media (pointer: coarse) {
   .ww-city-orbit-help { display: none; }
 }
+.ww-map-layers, .ww-geo-filters { padding: 8px 12px; font-size: 12px; }
+.ww-map-layers summary, .ww-geo-filters summary { cursor: pointer; color: #aee9d6; }
+.ww-map-layers > div { display: flex; flex-wrap: wrap; gap: 7px 15px; margin-block-start: 8px; }
+.ww-map-layers label { display: inline-flex; align-items: center; gap: 5px; }
+.ww-map-layers input { accent-color: #43cea3; }
+.ww-geo-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block-start: 8px; }
+.ww-geo-filter-grid label { min-width: 0; }
+.ww-map-attribution { position: absolute; bottom: 5px; left: 5px; z-index: 1000; background: #101c24e8; border-radius: 4px; padding: 3px 6px; font-size: 10px; }
+.ww-map-attribution a, .ww-bin-provenance a { color: #b4e4d6; }
+.ww-city-map-stage:has(.ww-map-attribution) .ww-city-orbit-help { bottom: 27px; }
+.ww-bin-provenance { border-bottom: 1px solid #314650; padding-block-end: 6px; margin-block-end: 10px; }
+.ww-bin-provenance h3 { margin-top: 2px; }
+.ww-bin-provenance p { margin: 3px 0; font-size: 11px; }
+.ww-street-label { display: grid; place-items: center; color: #bdd0d7; font-size: 9px; text-shadow: 0 1px 3px #000; pointer-events: none; }

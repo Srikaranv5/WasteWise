@@ -2,7 +2,7 @@
 
 Integration branch: `main`. A milestone reaches DONE after its acceptance checks pass on this branch.
 
-Current state (2026-12-05): release 1.0.0. M00–M18 are DONE and M19 is the only open milestone. Checkpoints from M05 to M18 are dated because Git was set up after the release; the 1.0.0 baseline is the first commit in [Srikaranv5/SustainableCity](https://github.com/Srikaranv5/SustainableCity). See [HANDOFF.md](HANDOFF.md) for how to continue.
+Current integration (2026-12-05): M00–M18 are the release 1.0.0 baseline. M19 is complete for the Toronto public litter pilot. The verified `m19/toronto-pilot` integration is based on `2c29917`. The newer parent repository contains the 1.0.0 baseline. Earlier dated checkpoint notes remain as historical records.
 
 | ID | Title | Priority | Owner | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ Current state (2026-12-05): release 1.0.0. M00–M18 are DONE and M19 is the onl
 | M16 | Performance optimization and bug fixing | P0 | Integration | M15 findings | DONE |
 | M17 | Final release and documentation | P0 | Integration | M14, M16 | DONE |
 | M18 | Optional final enhancements | P2 | Integration | M17 | DONE |
-| M19 | Toronto pilot district map | P1 | Integration + Engine + Maps | M12, contract review | TODO |
+| M19 | Toronto pilot district map | P1 | Integration + Engine + Maps | M12, contract review | DONE |
 
 ## M00 · Initialization
 
@@ -97,7 +97,7 @@ Render the shared city in Leaflet `CRS.Simple` without tiles. Filters, search, a
 - Tests: `npm run test -- src/features/city2d`, `npm run test:e2e`.
 - Results: map presentation suite passed. The 2D fallback browser test passed with no off-origin requests.
 - Known issues: none found.
-- Checkpoint: 2026-12-05 local working tree (no Git repository present).
+- Checkpoint: 2026-12-05 local working tree (before Git was set up).
 
 ## M08 · Three.js digital twin
 
@@ -142,7 +142,7 @@ Mount the application shell, store, clock, and all feature views from the produc
 - Change: `src/main.tsx` now renders `App`. Before this change it still rendered the M00 smoke page, so the production build shipped none of the integrated views.
 - Tests: `npm run check`, `npm run test:e2e`.
 - Results: typecheck and lint passed, 45 of 45 unit tests passed (13 files), and the production build succeeded (3,081 modules). 13 of 13 Playwright tests passed in Chromium, and screenshots of Overview, 2D and 3D Digital Twin mid-shift, and Strategy Comparison were reviewed by eye.
-- Known issues: checks ran on Node 24.22.1 (`_tools/node`) because Node 22 is not installed on this machine. npm reported EBADENGINE warnings only. Re-run `npm run check` on Node 22.23.5 before release. The release is the first commit on `main`.
+- Known issues: checks ran on Node 24.22.1 (`_tools/node`) because Node 22 is not installed on this machine. npm reported EBADENGINE warnings only. Re-run `npm run check` on Node 22.23.5 before release. Git was set up after this checkpoint, so it has no commit hash.
 - Checkpoint: 2026-12-05 local working tree.
 
 ## M13 · Animated collection vehicles
@@ -238,25 +238,58 @@ Small additions that help judges and presenters without changing contracts.
 - Known issues: none found.
 - Checkpoint: 2026-12-05 local working tree.
 
-## M19 · Toronto pilot district map (planned)
+## M19 · Toronto pilot district map
 
-Replace the procedural Harbor City with one real Toronto pilot area (one ward or one curbside collection district) while keeping waste generation simulated and labelled as such.
+Riverside–Leslieville public litter simulation with geospatial data from the City of Toronto. Harbor City remains the procedural provider and default generic entry point. `/?city=toronto` is the Toronto presentation entry point. [Pilot](TORONTO_PILOT.md) · [Sources](DATA_SOURCES.md) · [Pipeline](DATA_PIPELINE.md) · [Demo](DEMO_SCRIPT.md#toronto-pilot-walkthrough)
 
-- Scope:
-  - Real streets from OpenStreetMap or the City's Toronto Centreline, projected to planar kilometres and bundled locally. No runtime downloads or tile servers.
-  - Real public litter bin locations where a source exists (OpenStreetMap `amenity=waste_basket` or a City data request). Mark estimated bin placements as estimates.
-  - The district's published curbside collection days and garbage/recycling week alternation from the City's collection schedule data.
-  - A real yard or transfer station as the depot where publicly documented.
-  - Simulated demand and fill levels, still labelled as simulated.
-- Contract impact (needs Integration agreement before coding):
-  - `createCity` becomes a loaded dataset rather than a seeded generator.
-  - Districts become wards or collection areas.
-  - Dispatch moves from one daily 08:00 window to a per-district weekly calendar.
-  - Building geometry needs a source such as City 3D massing or OpenStreetMap footprints, or a simplified fallback.
-- Acceptance:
-  - The road graph is connected, and every bin snaps to a road node reachable from the depot.
-  - Both maps render the same data.
-  - Comparison stays deterministic and keeps mass balance.
-  - A 7-day comparison finishes in under 2 s, and the 3D view stays interactive on the demo machine.
-  - Every data source and licence (Open Government Licence – Toronto, ODbL for OpenStreetMap) is credited in Settings and Methodology and in the README.
-- Risks: no confirmed public dataset of individual litter bin points, night collection routes may be unpublished, and the Toronto Centreline open data page is marked retired. Confirm the current portal status first.
+| Step | Implementation and acceptance evidence |
+| --- | --- |
+| M19.00 · Audit | Baseline at `2c29917`. Node 22.23.5 typecheck, lint, build, and 51 unit tests passed. Chromium passed 23/24. The preloading test timed out waiting for Strategy Comparison after a fixed-delay readiness check. M19 waits for actual module preload completion before testing offline navigation. |
+| M19.01 · Sources | Verified current Centreline, inventory, frequency, residential calendars, GIS service areas, building outlines, green space, water, and Commissioners Transfer Station. Source URLs, dates, licences, SHA-256 values, and schema notes are recorded. |
+| M19.02 · Pilot | Riverside–Leslieville in ward 14, 3.197 km². Selected after comparing inventory density, geographic scope, and availability of a genuine public-road facility corridor. |
+| M19.03 · Contracts | Integration implemented the additive contracts authorized in the M19 specification. `createCity(seed)` is unchanged. Geographic metadata, directional edges, and calendar fields extend the shared types. |
+| M19.04 · Acquisition | `scripts/geo/acquire.py` downloads and validates City GeoPackage, GeoJSON, and CSV resources. It pins compact, checksummed extracts. |
+| M19.05 · Projection | EPSG:26917 with fixed local-km origin. Maximum sampled distance difference versus GRS80 geodesics is 0.018478%. |
+| M19.06 · Roads | 804 nodes, 944 edges, 238 directed edges. Filtered public roads, source intersections, one-way signs, and original polylines. All nodes passed directed depot round-trip checks. |
+| M19.07 · Receptacles | 94 documented bins and zero estimates. 92 frequency joins by ID. Ten status exclusions. Maximum snap 14.10 m. |
+| M19.08 · Calendar | Civil-time calendar provider, seasonal public-litter frequencies, modeled dispatch, deadlines, 158 context dates across three 2026 residential calendars, and DST tests. |
+| M19.09 · Roof geometry | 1,600 clipped roof outline parts with holes and height provenance. Four estimated heights. Statically merged by region for rendering. |
+| M19.10 · Offline package | Validated, versioned same-origin asset. Loader rejects malformed payloads and preserves a usable Harbor City. Verified attribution and input hashes. |
+| M19.11 · Routing | Heap-backed Dijkstra caches respect one-way arcs. Directed 2-opt includes reversed internal segments. Route length, capacity, shift, and road-path validation retained. |
+| M19.12 · Simulation | Shared deterministic demand, Toronto local-hour effects, per-bin service forecasting, mass balance, and missed-service and unassigned-urgent accounting. |
+| M19.13 · 2D | Leaflet vectors use local roads, roof polygons, bins, context layers, street labels, source/priority filters, and attribution. |
+| M19.14 · 3D | Shared road polylines and roof extrusions, parks and water, camera modes, quality control, and the existing WebGL fallback. |
+| M19.15 · Replay | Travel and orientation follow ordered road geometry. Service keeps the stop position and heading. Replay reads the ledger without changing it. |
+| M19.16 · Comparison | Seven- and fourteen-day paired public-litter simulations track efficiency, overflow, and service obligations. Residential calendars are contextual. |
+| M19.17 · Environment and attribution | Atomic selection, isolated preferences, corrupt-data recovery, source transparency panel, map attribution and CSV disclosures. |
+| M19.18 · Verification | 59 unit tests, 27 Chromium tests, five geospatial tests, deterministic asset regeneration, and the production build passed. |
+| M19.19 · Performance | Cold pair 151.9–155.4 ms, visible browser results 639.1–985.2 ms, hardware and software rendering and memory measured below. |
+| M19.20 · Presentation | The full six-step Toronto flow passed with external requests blocked. The checked-in walkthrough, 2D fallback and Harbor City backup support rehearsal. |
+
+### Final verification and performance
+
+Benchmark machine was the local Apple M1 Pro MacBook Pro with 16 GB RAM, macOS arm64, and Node 22.23.5. Chromium rendered at a 1440 × 900 viewport. The 3D benchmark counted WebGL draws during 2.5 seconds of camera interaction with the simulation clock running. The comparison measurement includes the browser interaction and rendering the results table.
+
+| Measurement | SwiftShader Chromium | Metal Chromium |
+| --- | ---: | ---: |
+| JSON decode, schema/graph validation, graph setup | 18.7 ms | 20.3 ms |
+| Separate graph setup | 1.2 ms | 1.3 ms |
+| First uncached directed path | 1.0 ms | 1.1 ms |
+| Cold seven-day pair, including demand tape | 151.9 ms | 155.4 ms |
+| Warm median of seven comparisons, including demand tapes | 53.6 ms | 51.9 ms |
+| Warm preview, including forecast | 4.9 ms | 5.4 ms |
+| Toronto available after navigation | 346.6 ms | 376.0 ms |
+| User-visible seven-day comparison | 985.2 ms | 639.1 ms |
+| Normal quality during camera interaction | 25.3 FPS | 118.4 FPS |
+| Low quality during camera interaction | 28.1 FPS | 119.5 FPS |
+| Chromium JavaScript heap after 3D sample | 35.5 MB | 35.4 MB |
+
+The bundled geographic asset is 1,176,644 bytes uncompressed and about 248 kB gzip. The benchmark's Node heap was 86–91 MB including Vite tooling. Chromium's default headless renderer used SwiftShader. The hardware run confirmed Apple Metal. Low graphics quality reduces render resolution and disabled the selection pulse. Use the 2D view on a software-only presentation machine if frame rate is limiting.
+
+Final local acceptance on 2026-12-05:
+
+- `VITEST_MAX_WORKERS=1 npm run check` passed: strict TypeScript, ESLint, 59/59 unit and component tests in 16 files, and a production build with 3,090 modules and no build warnings.
+- `WASTEWISE_E2E_PREBUILT=1 WASTEWISE_E2E_PORT=4188 npm run test:e2e -- --workers=1 --timeout=60000` passed: 27/27 Chromium cases. The Toronto demo, 2D WebGL fallback, provenance filters, preference isolation, corrupt data recovery, phone layout and Harbor City regression cases all ran. The offline demo blocked off-origin requests and observed zero attempted external requests.
+- `python scripts/geo/prepare.py --check` reproduced the bundled data and validation report byte for byte. `python -m unittest discover -s scripts/geo -v` passed 5/5 geospatial tests using the pinned environment.
+- Earlier runs hit environment timeouts during test concurrency and the browser server's redundant build. The final browser run reused the verified production build and used one worker. The 320 px layout regression introduced by the selector was fixed and passed in the final suite.
+- A separate presentation laptop and a full screen-reader audit remain unverified. Residential coverage is published 2026 context. Use the Toronto presentation URL to start the six-step public litter demo, and use Harbor City as the generic offline fallback.

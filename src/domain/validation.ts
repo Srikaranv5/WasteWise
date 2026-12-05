@@ -1,4 +1,16 @@
-import type { OperatingAssumptions } from './model'
+import type { DemandAssumptions, OperatingAssumptions } from './model'
+
+export const DEMAND_RANGES: Record<keyof DemandAssumptions, readonly [number, number]> = {
+  binCapacityL: [20, 1000], startingFillScale: [0, 2], rateScale: [0.1, 5],
+  hourlyVariation: [0, 1], weekendMultiplier: [0.1, 5],
+}
+
+export function validDemandAssumptions(value: unknown): value is DemandAssumptions {
+  return typeof value === 'object' && value !== null && Object.entries(DEMAND_RANGES).every(([key, [min, max]]) => {
+    const field: unknown = Reflect.get(value, key)
+    return typeof field === 'number' && Number.isFinite(field) && field >= min && field <= max
+  })
+}
 
 export const ASSUMPTION_RANGES = {
   fuelLPerKm: [0, 5], emissionsKgPerL: [0, 10], fuelPricePerL: [0, 20],

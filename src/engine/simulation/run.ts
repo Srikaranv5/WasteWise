@@ -3,13 +3,14 @@ import type {
   BinLedger, BinState, City, DemandHour, DemandTape, Policy, RoutePlan, RouteTimeline, RunTotals, ScenarioConfig,
   SeriesPoint, SimulationEvent, SimulationRun, SimulationSnapshot, TruckSpec, TruckState,
 } from '../../domain/model'
-import { validAssumptions } from '../../domain/validation'
+import { validAssumptions, validDemandAssumptions } from '../../domain/validation'
 import { forecastBins, observeRate } from '../forecast/forecast'
 import { seriesPoint } from '../metrics/metrics'
 import { planRoutes } from '../routing/optimization'
 import { roadGraph } from '../routing/roads'
-import { announcedMultiplier } from '../world/demand'
+import { announcedMultiplier, configuredRate } from '../world/demand'
 import { createRandom } from '../world/random'
+import { nextCollectionWindow } from './calendar'
 import { buildTimeline, compareTasks, routeTasks, type RouteTask } from './timeline'
 
 type MutableTotals = { -readonly [Key in keyof RunTotals]: RunTotals[Key] }
@@ -32,7 +33,8 @@ function validateScenario(config: ScenarioConfig) {
     || !Number.isInteger(config.dispatchMinuteOfDay) || config.dispatchMinuteOfDay < 0 || config.dispatchMinuteOfDay >= DAY_MINUTES
     || !Number.isFinite(config.forecastHorizonHours) || config.forecastHorizonHours <= 0
     || !Number.isFinite(config.collectionThreshold) || config.collectionThreshold <= 0 || config.collectionThreshold > 1
-    || !validAssumptions(config.assumptions)) {
+    || !validAssumptions(config.assumptions)
+    || (config.demandAssumptions && !validDemandAssumptions(config.demandAssumptions))) {
     throw new RangeError('Invalid scenario duration, dispatch time, forecast settings, or operating assumptions.')
   }
   for (const event of config.events) {
@@ -55,8 +57,9 @@ export function createRun(city: City, config: ScenarioConfig, policy: Policy): S
       || !Number.isFinite(bin.baseRateLPerHour) || bin.baseRateLPerHour < 0) {
       throw new Error(`Invalid bin ID, capacity, or base rate at ${bin.id}.`)
     }
-    graph.path(city.depotNodeId, bin.nodeId)
-    const fillL = bin.capacityL * (random() < 0.19 ? 0.85 + random() * 0.14 : 0.10 + random() * 0.74)
+    if (!graph.supportsDepotRoundTrip(bin.nodeId)) throw new Error(`No directed depot round trip for ${bin.id}.`)
+    const startingFraction = random() < 0.19 ? 0.85 + random() * 0.14 : 0.10 + random() * 0.74
+    const fillL = bin.capacityL * Math.min(1, startingFraction * (config.demandAssumptions?.startingFillScale ?? 1))
     bins[bin.id] = { binId: bin.id, fillL, observedRateLPerHour: null, lastCollectionMinute: null }
     binLedger[bin.id] = { initialL: fillL, generatedL: 0, collectedL: 0, overflowL: 0 }
     initialStoredL += fillL
@@ -68,6 +71,7 @@ export function createRun(city: City, config: ScenarioConfig, policy: Policy): S
     minute: 0, bins, trucks, totals: {
       initialStoredL, generatedL: 0, collectedL: 0, overflowL: 0, overflowBinHours: 0,
       distanceKm: 0, operatingMinutes: 0, stops: 0,
+      ...((config.collectionSchedule ?? city.metadata?.collection) && { missedService: 0, unassignedUrgent: 0 }),
     },
   }
   return {
@@ -89,7 +93,7 @@ function demand(draft: RunDraft, city: City, config: ScenarioConfig, hour: Deman
     const overflowL = volumeL - acceptedL
     const multiplier = announcedMultiplier(config, bin.districtId, hour.minute - 30)
     const observedRateLPerHour = observeRate(
-      state.observedRateLPerHour, bin.baseRateLPerHour, acceptedL / multiplier, overflowL > 0,
+      state.observedRateLPerHour, configuredRate(config, bin), acceptedL / multiplier, overflowL > 0,
     )
     draft.bins[bin.id] = { ...state, fillL: Math.min(bin.capacityL, fillL + acceptedL), observedRateLPerHour }
     const ledger = draft.ledger[bin.id]
@@ -184,12 +188,18 @@ export function advanceRun(run: SimulationRun, targetMinute: number, demandTape:
     }
   }
   let demandMinute = (Math.floor(currentMinute / 60) + 1) * 60
-  let dispatchMinute = Math.floor((currentMinute - config.dispatchMinuteOfDay) / DAY_MINUTES + 1) * DAY_MINUTES + config.dispatchMinuteOfDay
-  if (currentMinute === 0 && config.dispatchMinuteOfDay === 0 && draft.plans.length === 0) dispatchMinute = 0
+  let window = nextCollectionWindow(city, config, currentMinute === 0 && draft.plans.length === 0 ? -1 : currentMinute)
+  const deadline = (dispatch: number) => dispatch + config.assumptions.maxRouteMinutes
+  const requirements = draft.plans.filter((plan) => plan.requiredBinIds?.length && deadline(plan.dispatchMinute) > currentMinute)
+  let nextDeadline = 0
   for (;;) {
+    const dispatchMinute = window?.minute ?? Infinity
+    const pending = requirements[nextDeadline]
+    const due = pending ? deadline(pending.dispatchMinute) : Infinity
     const minute = Math.min(
       demandMinute <= demandEndMinute ? demandMinute : Infinity,
       dispatchMinute < demandEndMinute ? dispatchMinute : Infinity,
+      due,
       queue[nextTask]?.minute ?? Infinity,
     )
     if (minute > target) break
@@ -201,10 +211,25 @@ export function advanceRun(run: SimulationRun, targetMinute: number, demandTape:
       demandMinute += 60
     }
     processTasks(minute)
-    if (minute === dispatchMinute && minute < demandEndMinute) {
+    if (pending && minute === due) {
+      const completed = new Set(pending.routes.flatMap(({ stops }) => stops
+        .filter(({ binId, arrivalMinute }) => arrivalMinute <= due && (draft.bins[binId].lastCollectionMinute ?? -1) >= arrivalMinute)
+        .map(({ binId }) => binId)))
+      for (const binId of pending.requiredBinIds ?? []) {
+        if (completed.has(binId)) continue
+        draft.totals.missedService = (draft.totals.missedService ?? 0) + 1
+        draft.events.push({ type: 'missed-service', minute, binId, planId: pending.id })
+      }
+      nextDeadline += 1
+    }
+    if (window && minute === dispatchMinute && minute < demandEndMinute) {
       const snapshot = asSnapshot(draft, minute)
-      const plan = planRoutes(city, snapshot, forecastBins(snapshot, city, config), config, policy)
+      const plan = planRoutes(city, snapshot, forecastBins(snapshot, city, config), config, policy, window)
       draft.plans.push(plan)
+      if (plan.requiredBinIds?.length) requirements.push(plan)
+      if (plan.unassignedUrgentBinIds) {
+        draft.totals.unassignedUrgent = (draft.totals.unassignedUrgent ?? 0) + plan.unassignedUrgentBinIds.length
+      }
       draft.events.push({ type: 'dispatch', minute, planId: plan.id, truckCount: plan.routes.length })
       const additions: RouteTask[] = []
       for (const route of plan.routes) {
@@ -221,7 +246,7 @@ export function advanceRun(run: SimulationRun, targetMinute: number, demandTape:
       nextTask = 0
       // Custom cities can place service at the depot with no travel after dispatch.
       processTasks(minute)
-      dispatchMinute += DAY_MINUTES
+      window = nextCollectionWindow(city, config, dispatchMinute)
     }
     if (hourlyObservation) draft.series.push(seriesPoint({ city, config, snapshot: asSnapshot(draft, minute) }))
   }

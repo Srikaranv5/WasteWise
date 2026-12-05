@@ -55,7 +55,7 @@ docs/          tracker, contracts, architecture, methodology, demo script, limit
 
 ## Documentation
 
-- [Handoff for the next developer or coding agent](docs/HANDOFF.md): start here.
+- [Handoff for the next developer](docs/HANDOFF.md): start here.
 - [Milestone tracker](docs/PROGRESS.md) and [master plan](MASTER_PLAN.md).
 - [Contracts](docs/CONTRACTS.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md).
 - [Methodology](docs/METHODOLOGY.md), [known limitations](docs/KNOWN_LIMITATIONS.md), [demo script](docs/DEMO_SCRIPT.md).

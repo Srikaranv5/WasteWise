@@ -4,7 +4,7 @@ The application bundles `src/data/toronto.json`. Production builds and runtime r
 
 ## Rebuild from pinned extracts
 
-Run these commands from the `SustainableCity` application directory. Python 3.11+ supports the pinned Shapely and pyproj dependencies.
+Run these commands from the project root. Python 3.11+ supports the pinned Shapely and pyproj dependencies.
 
 ```sh
 python3 -m venv .geo-cache.local/venv

@@ -1,5 +1,6 @@
 import { DAY_MINUTES, fleet } from '../../domain/config'
 import type { BinSpec, City, Forecast, Policy, RoutePlan, ScenarioConfig, SimulationSnapshot, TruckRoute, TruckSpec } from '../../domain/model'
+import { nextCollectionWindow, type CollectionWindow } from '../simulation/calendar'
 import { distanceTolerance, roadGraph, travelMinutes, type RoadGraph } from './roads'
 
 interface Leg { readonly nodeIds: readonly string[]; readonly km: number; readonly minutes: number }
@@ -23,10 +24,9 @@ export function routeLeg(graph: RoadGraph, speedKmh: number): LegBetween {
     const cached = destinations.get(to)
     if (cached) return cached
     const path = graph.path(from, to)
-    let minutes = 0
-    for (let index = 1; index < path.nodeIds.length; index += 1) {
-      minutes += travelMinutes(graph.edgeDistance(path.nodeIds[index - 1], path.nodeIds[index]), speedKmh)
-    }
+    const minutes = graph.roundTravelPerLeg ? travelMinutes(path.distanceKm, speedKmh)
+      : path.nodeIds.slice(1).reduce((sum, id, index) =>
+        sum + travelMinutes(graph.edgeDistance(path.nodeIds[index], id), speedKmh), 0)
     const leg = { nodeIds: path.nodeIds, km: path.distanceKm, minutes }
     destinations.set(to, leg)
     return leg
@@ -55,15 +55,37 @@ function assign(choice: Insertion, bin: BinSpec): void {
 
 const urgency: Record<Forecast['priority'], number> = { critical: 0, high: 1, watch: 2, normal: 3 }
 
-function adaptiveOrder(city: City, forecasts: Readonly<Record<string, Forecast>>, snapshot: SimulationSnapshot): BinSpec[] {
-  return city.bins.filter((bin) => forecasts[bin.id]?.eligible).sort((first, second) => {
+function adaptiveOrder(bins: readonly BinSpec[], required: ReadonlySet<string>, forecasts: Readonly<Record<string, Forecast>>, snapshot: SimulationSnapshot): BinSpec[] {
+  const priority = (bin: BinSpec) => forecasts[bin.id]?.priority ?? 'normal'
+  return bins.filter((bin) => required.has(bin.id) || forecasts[bin.id]?.eligible).sort((first, second) => {
     const a = forecasts[first.id]
     const b = forecasts[second.id]
-    return urgency[a.priority] - urgency[b.priority]
-      || (a.etaFullHours ?? Number.MAX_VALUE) - (b.etaFullHours ?? Number.MAX_VALUE)
+    return Number(required.has(second.id)) - Number(required.has(first.id))
+      || urgency[priority(first)] - urgency[priority(second)]
+      || (a?.etaFullHours ?? Number.MAX_VALUE) - (b?.etaFullHours ?? Number.MAX_VALUE)
       || (snapshot.bins[second.id]?.fillL ?? 0) / second.capacityL - (snapshot.bins[first.id]?.fillL ?? 0) / first.capacityL
       || first.id.localeCompare(second.id)
   })
+}
+
+// A fixed, demand-blind nearest-neighbor sweep on the real road network.
+function networkSweep(bins: readonly BinSpec[], depot: string, leg: LegBetween): BinSpec[] {
+  const remaining = [...bins]
+  const order: BinSpec[] = []
+  let from = depot
+  while (remaining.length) {
+    let nearest = 0
+    for (let index = 1, best = leg(from, remaining[0].nodeId).km; index < remaining.length; index += 1) {
+      const candidate = leg(from, remaining[index].nodeId).km
+      if (candidate + distanceTolerance >= best) continue
+      nearest = index
+      best = candidate
+    }
+    const [bin] = remaining.splice(nearest, 1)
+    order.push(bin)
+    from = bin.nodeId
+  }
+  return order
 }
 
 function traditionalOrder(city: City, snapshot: SimulationSnapshot, config: ScenarioConfig): BinSpec[] {
@@ -88,10 +110,23 @@ export function improveOrder(
   leg: LegBetween,
   initialMinutes: number,
   maxMinutes: number,
+  directed = false,
 ): BinSpec[] {
   const order = [...bins]
   let minutes = initialMinutes
   for (let pass = 0; pass < 12; pass += 1) {
+    const reversedKm = [0]
+    const reversedMinutes = [0]
+    if (directed) {
+      for (let index = 1; index < order.length; index += 1) {
+        const from = order[index - 1].nodeId
+        const to = order[index].nodeId
+        const forward = leg(from, to)
+        const reverse = leg(to, from)
+        reversedKm.push(reversedKm[index - 1] + reverse.km - forward.km)
+        reversedMinutes.push(reversedMinutes[index - 1] + reverse.minutes - forward.minutes)
+      }
+    }
     let best: { first: number; last: number; km: number; minutes: number } | null = null
     for (let first = 0; first < order.length - 1; first += 1) {
       for (let last = first + 1; last < order.length; last += 1) {
@@ -102,7 +137,9 @@ export function improveOrder(
         const removed = [leg(before, left), leg(right, after)]
         const added = [leg(before, right), leg(left, after)]
         const deltaKm = added[0].km + added[1].km - removed[0].km - removed[1].km
+          + (directed ? reversedKm[last] - reversedKm[first] : 0)
         const deltaMinutes = added[0].minutes + added[1].minutes - removed[0].minutes - removed[1].minutes
+          + (directed ? reversedMinutes[last] - reversedMinutes[first] : 0)
         if (deltaKm + distanceTolerance < (best?.km ?? 0) && minutes + deltaMinutes <= maxMinutes) {
           best = { first, last, km: deltaKm, minutes: deltaMinutes }
         }
@@ -122,9 +159,10 @@ function materializeRoute(
   forecasts: Readonly<Record<string, Forecast>>,
   snapshot: SimulationSnapshot,
   policy: Policy,
+  directed: boolean,
 ): TruckRoute {
   const bins = policy === 'adaptive'
-    ? improveOrder(route.bins, depot, leg, route.minutes, route.truck.maxRouteMinutes)
+    ? improveOrder(route.bins, depot, leg, route.minutes, route.truck.maxRouteMinutes, directed)
     : route.bins
   let minute = snapshot.minute
   let distanceKm = 0
@@ -175,6 +213,7 @@ export function planRoutes(
   forecasts: Readonly<Record<string, Forecast>>,
   config: ScenarioConfig,
   policy: Policy,
+  window: CollectionWindow | undefined = nextCollectionWindow(city, config, snapshot.minute - 1),
 ): RoutePlan {
   const graph = roadGraph(city)
   const depot = city.depotNodeId
@@ -182,11 +221,30 @@ export function planRoutes(
   const assignments: Assignment[] = fleet(config.assumptions)
     .filter(({ id }) => !snapshot.trucks[id] || snapshot.trucks[id].status === 'idle')
     .map((truck) => ({ truck, bins: [], reservedL: 0, minutes: 0 }))
-  const order = policy === 'adaptive' ? adaptiveOrder(city, forecasts, snapshot) : traditionalOrder(city, snapshot, config)
+  const schedule = config.collectionSchedule ?? city.metadata?.collection
+  const required = new Set(window?.requiredBinIds)
+  const available = schedule ? city.bins.filter((bin) => bin.metadata?.serviceProfile === schedule.serviceProfile
+    && (schedule.serviceProfile === 'public-litter' || required.has(bin.id))) : city.bins
+  const reachable = available.filter((bin) => graph.supportsDepotRoundTrip(bin.nodeId))
+  const order = policy === 'adaptive' ? adaptiveOrder(available, required, forecasts, snapshot)
+    : schedule ? networkSweep(reachable.filter((bin) => required.has(bin.id)), depot, leg)
+    : traditionalOrder(city, snapshot, config)
   const unassignedBinIds: string[] = []
   const unassignedReasons: Record<string, string> = {}
+  if (policy === 'traditional' && schedule) {
+    for (const bin of available) {
+      if (!required.has(bin.id) || graph.supportsDepotRoundTrip(bin.nodeId)) continue
+      unassignedBinIds.push(bin.id)
+      unassignedReasons[bin.id] = 'No directed depot round trip serves this road access point.'
+    }
+  }
   let baselineTruck = 0
   for (const bin of order) {
+    if (!graph.supportsDepotRoundTrip(bin.nodeId)) {
+      unassignedBinIds.push(bin.id)
+      unassignedReasons[bin.id] = 'No directed depot round trip serves this road access point.'
+      continue
+    }
     let best: Insertion | null = null
     if (policy === 'traditional') {
       for (let index = baselineTruck; index < assignments.length; index += 1) {
@@ -213,9 +271,13 @@ export function planRoutes(
     }
   }
   const routes = assignments.filter((assignment) => assignment.bins.length > 0)
-    .map((assignment) => materializeRoute(assignment, depot, leg, forecasts, snapshot, policy))
+    .map((assignment) => materializeRoute(assignment, depot, leg, forecasts, snapshot, policy, !graph.symmetric))
+  const assigned = new Set(routes.flatMap((route) => route.stops.map(({ binId }) => binId)))
+  const unassignedUrgentBinIds = available.filter((bin) => forecasts[bin.id]?.eligible && !assigned.has(bin.id))
+    .map(({ id }) => id)
   const plan = {
     id: `${policy}-${snapshot.minute}`, policy, dispatchMinute: snapshot.minute, routes, unassignedBinIds, unassignedReasons,
+    ...(schedule && { requiredBinIds: [...required], unassignedUrgentBinIds }),
   }
   const issues = validateRoutePlan(city, config, plan)
   if (issues.length > 0) throw new Error(`Invalid plan. ${issues.join(' ')}`)

@@ -9,3 +9,8 @@
 - Preferences persist locally. The running clock, ledgers, and results start fresh after a reload.
 - Live demand runs for 30 simulated days before the clock stops. Comparison duration is selectable up to 14 days in the UI.
 - Chromium is the automated release browser. Rehearse on the presentation machine to confirm WebGL performance.
+- The 1.0.0 checks ran on Node 24.22.1 because Node 22 was not installed on the release machine. Everything passed, with only npm engine warnings. Re-run `npm run check` and `npm run test:e2e` on Node 22.23.5 before an official release.
+- The project folder is not a Git repository. The tracker records dated checkpoints instead of commit hashes, and the worktree workflow in `AGENTS.md` applies only after `git init`.
+- Automated 3D tests run on Chromium's software WebGL renderer, which logs driver warnings unrelated to the app. They confirm rendering, selection, and replay, not frame rate on real hardware.
+- The comparison page edits one scenario event, the Harbor Festival (district, start time, duration, multiplier). Multiple or custom events are not exposed in the interface.
+- The settings and replay controls are tuned for mouse, touch, and keyboard. A full screen-reader audit has not been done.

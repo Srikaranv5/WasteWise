@@ -59,7 +59,12 @@ export default function AppShell(props: Props) {
       sidebarRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus()
       return
     }
-    if (pageChanged || closeFocus.current === 'main') mainRef.current?.focus()
+    // A new page starts at the top. Focus moves to the page content without scrolling the clock out of view.
+    if (pageChanged) {
+      document.documentElement.scrollTop = 0
+      document.body.scrollTop = 0
+    }
+    if (pageChanged || closeFocus.current === 'main') mainRef.current?.focus({ preventScroll: true })
     else if (closeFocus.current === 'menu') menuButtonRef.current?.focus()
     closeFocus.current = null
   }, [menuOpen, props.page])

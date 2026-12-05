@@ -8,11 +8,21 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { bindClock, createOperationsStore, dispatchEndMinute } from '../state/operations'
 import AppShell, { NAVIGATION } from './AppShell'
 
-const Overview = lazy(() => import('../features/overview/Overview'))
-const CityWorkspace = lazy(() => import('../features/city2d/CityWorkspace'))
-const Routes = lazy(() => import('../features/routes/Routes'))
-const Comparison = lazy(() => import('../features/comparison/Comparison'))
-const Settings = lazy(() => import('../features/settings/Settings'))
+const VIEWS = {
+  overview: () => import('../features/overview/Overview'),
+  twin: () => import('../features/city2d/CityWorkspace'),
+  routes: () => import('../features/routes/Routes'),
+  comparison: () => import('../features/comparison/Comparison'),
+  settings: () => import('../features/settings/Settings'),
+  scene: () => import('../features/city3d/CityScene'),
+} as const
+const Overview = lazy(VIEWS.overview)
+const CityWorkspace = lazy(VIEWS.twin)
+const Routes = lazy(VIEWS.routes)
+const Comparison = lazy(VIEWS.comparison)
+const Settings = lazy(VIEWS.settings)
+// Fetch every workspace after the first page settles so later navigation, including the demo, never waits.
+const PRELOAD_DELAY_MS = 1_200
 
 const DEMO = [
   { text: 'Start with the city’s current bin levels, alerts, and fleet status.', next: 'Open the digital twin' },
@@ -33,6 +43,12 @@ export default function App() {
   const [page, setPage] = useState(currentPage)
 
   useEffect(() => bindClock(store), [store])
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      for (const load of Object.values(VIEWS)) load().catch(() => undefined)
+    }, PRELOAD_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
   useEffect(() => {
     const onHashChange = () => {
       const next = currentPage()
@@ -61,7 +77,7 @@ export default function App() {
   }
 
   function advanceDemo(step: number) {
-    if (step === 5) {
+    if (step === DEMO.length - 1) {
       state.setDemoStep(null)
       return
     }
@@ -125,7 +141,9 @@ export default function App() {
       {state.error && <div className="app-error" role="alert"><CircleAlert size={16} />{state.error}
         <button className="icon-button" aria-label="Dismiss error" onClick={state.clearError}><X size={16} /></button></div>}
       {demo && state.demoStep !== null && <section aria-label="Demo guide" className="demo-guide">
-        <strong>Demo guide</strong><p>{demo.text}</p>
+        <strong>Demo guide</strong>
+        <span className="demo-step">Step {state.demoStep + 1} of {DEMO.length}</span>
+        <p aria-live="polite">{demo.text}</p>
         <button className="app-button" onClick={() => { if (state.demoStep !== null) advanceDemo(state.demoStep) }}>
           {demo.next}<ArrowRight size={15} aria-hidden="true" />
         </button>

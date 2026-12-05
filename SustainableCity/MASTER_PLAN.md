@@ -9,4 +9,4 @@ Build an offline browser simulation for municipal waste collection and give judg
 5. Consider optional scope after the release gates pass (M18).
 6. Replace the fictional city with one real Toronto pilot district, keeping demand simulated (M19).
 
-See [milestone status](docs/PROGRESS.md) and [agent ownership](AGENTS.md).
+Status (2026-12-05): steps 1–5 are complete in release 1.0.0. Step 6 (M19) is planned. See the [handoff](docs/HANDOFF.md), [milestone status](docs/PROGRESS.md), and [agent ownership](AGENTS.md).

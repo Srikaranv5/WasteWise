@@ -12,6 +12,7 @@ The traditional policy uses a fixed geographic order and rotates coverage when s
 - Estimated tailpipe CO₂ in kilograms = estimated fuel liters × emissions kilograms per liter.
 - Estimated operating cost in CAD = fuel liters × fuel CAD per liter + modeled operating hours × labor CAD per hour.
 - Percentage difference = (fixed schedule − adaptive) ÷ fixed schedule × 100. A zero baseline yields N/A. Positive values mean the adaptive value is smaller. For waste collected, a smaller result can be a service trade-off.
+- The interface and CSV export show this value as a change with the sign flipped, so an 8.5% reduction appears as −8.5%. The engine's `ComparisonResult.differences` keeps the reduction sign above.
 - Initial stored liters + generated liters = collected liters + rejected overflow liters + ending stored liters.
 - Overflow-bin-hours count bins that reject waste in each hourly interval, one bin-hour per affected bin per interval.
 

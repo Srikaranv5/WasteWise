@@ -6,12 +6,16 @@ export const ASSUMPTION_RANGES = {
   serviceMinutes: [1, 30], maxRouteMinutes: [30, 720],
 } as const satisfies Record<keyof OperatingAssumptions, readonly [number, number]>
 
+export const WHOLE_NUMBER_ASSUMPTIONS: readonly (keyof OperatingAssumptions)[] = ['serviceMinutes', 'maxRouteMinutes']
+
+export function validAssumptionValue(field: keyof OperatingAssumptions, value: unknown): value is number {
+  const [minimum, maximum] = ASSUMPTION_RANGES[field]
+  return typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum
+    && (!WHOLE_NUMBER_ASSUMPTIONS.includes(field) || Number.isInteger(value))
+}
+
 export function validAssumptions(input: unknown): input is OperatingAssumptions {
   if (typeof input !== 'object' || input === null) return false
-  return Object.entries(ASSUMPTION_RANGES).every(([field, [minimum, maximum]]) => {
-    const value: unknown = Reflect.get(input, field)
-    return typeof value === 'number' && Number.isFinite(value)
-      && value >= minimum && value <= maximum
-      && (!['serviceMinutes', 'maxRouteMinutes'].includes(field) || Number.isInteger(value))
-  })
+  return (Object.keys(ASSUMPTION_RANGES) as (keyof OperatingAssumptions)[])
+    .every((field) => validAssumptionValue(field, Reflect.get(input, field)))
 }

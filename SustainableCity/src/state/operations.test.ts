@@ -80,6 +80,39 @@ describe('shared operations state', () => {
     expect(store.getState().run.config.assumptions.fuelLPerKm).toBe(0.5)
   })
 
+  it('keeps saved preferences through a demo and saves only later changes', () => {
+    const custom = { ...DEFAULT_ASSUMPTIONS, fuelPricePerL: 2.1 }
+    let saved: string | null = JSON.stringify({
+      version: 1, data: { mode: '2d', speed: 4, scenario: 'standard', livePolicy: 'traditional', assumptions: custom },
+    })
+    const storage = () => ({ getItem: () => saved, setItem: (_key: string, value: string) => { saved = value } })
+    const store = createOperationsStore(engine, storage)
+    const before = saved
+    store.getState().startDemo()
+    expect(store.getState().preferences.assumptions.fuelPricePerL).toBe(DEFAULT_ASSUMPTIONS.fuelPricePerL)
+    store.getState().configureScenario('festival')
+    store.getState().setSpeed(8)
+    expect(saved).toBe(before)
+    store.getState().setDemoStep(null)
+    expect(saved).toBe(before)
+    store.getState().setSpeed(2)
+    const data = JSON.parse(saved ?? '{}').data
+    expect(data).toEqual({ mode: '2d', speed: 2, scenario: 'standard', livePolicy: 'traditional', assumptions: custom })
+  })
+
+  it('stops the live clock at the end of the 30-day demand tape', () => {
+    const store = startStore()
+    const end = store.getState().tape.endMinute
+    expect(end).toBe(30 * 1_440)
+    store.getState().advanceTo(end + 500)
+    expect(store.getState().run.snapshot.minute).toBe(end)
+    store.getState().play()
+    expect(store.getState().playing).toBe(false)
+    store.getState().step()
+    expect(store.getState().run.snapshot.minute).toBe(end)
+    expect(store.getState().error).toBeNull()
+  })
+
   it('rejects invalid fleet settings before recreating the live run', () => {
     const store = startStore()
     const previous = store.getState().run

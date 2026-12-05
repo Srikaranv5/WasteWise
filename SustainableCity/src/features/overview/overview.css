@@ -1,0 +1,96 @@
+.overview-map { min-width: 0; overflow: hidden; }
+.overview-map .analytics-panel-heading { padding: 16px 17px 14px; }
+.overview-map figure { height: clamp(240px, 31vw, 340px); position: relative; border-block: 1px solid var(--panel-border); }
+.overview-map-overlay {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  right: 14px;
+  bottom: 12px;
+  color: #bcdbd7;
+  background: #14232c;
+  border: 1px solid #35525b;
+  border-radius: 5px;
+  font-size: .68rem;
+  font-weight: 600;
+  padding: 4px 7px;
+}
+.overview-map-footer {
+  min-height: 41px;
+  padding: 8px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.overview-depot { display: inline-flex; gap: 7px; align-items: center; font-size: .69rem; color: var(--analytics-muted); }
+.overview-depot i { width: 6px; height: 6px; background: #defff5; transform: rotate(45deg); }
+.overview-alerts { display: flex; flex-direction: column; gap: 10px; }
+.overview-panel-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: 7px;
+  color: var(--analytics-accent);
+  background: color-mix(in srgb, var(--analytics-accent) 10%, transparent);
+}
+.overview-alert-list, .overview-activity, .overview-distribution-legend, .overview-districts { list-style: none; margin: 0; padding: 0; }
+.overview-alert-list { display: grid; gap: 2px; }
+.overview-alert-button {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  width: 100%;
+  gap: 9px;
+  align-items: center;
+  padding: 9px 5px;
+  text-align: left;
+  min-height: 53px;
+  color: var(--text, #f1f5f9);
+  border: 0;
+  border-bottom: 1px solid var(--panel-border);
+  background: transparent;
+  cursor: pointer;
+}
+.overview-alert-button:hover { background: var(--elevated, #18232e); }
+.overview-alert-indicator { display: grid; place-items: center; width: 29px; height: 29px; background: color-mix(in srgb, currentColor 11%, transparent); border-radius: 7px; }
+.overview-alert-button strong, .overview-activity strong, .overview-scenario strong { display: block; font-size: .76rem; font-weight: 650; }
+.overview-alert-button small, .overview-activity small, .overview-scenario p { display: block; color: var(--analytics-muted); font-size: .68rem; margin-top: 2px; line-height: 1.3; }
+.overview-alert-button > svg { color: var(--analytics-muted); }
+.overview-alert-reading { text-align: right; font-variant-numeric: tabular-nums; }
+.overview-scenario {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-top: auto;
+  background: var(--elevated, #18232e);
+  border: 1px solid var(--panel-border);
+  padding: 10px;
+  border-radius: 8px;
+}
+.overview-distribution { display: grid; grid-template-columns: minmax(80px, .85fr) minmax(110px, 1fr); align-items: center; gap: 10px; margin-top: 12px; }
+.overview-donut { height: 150px; min-width: 0; }
+.overview-distribution-legend { display: grid; gap: 10px; min-width: 0; }
+.overview-distribution-legend li { display: grid; gap: 2px; font-size: .74rem; }
+.overview-distribution-legend span, .overview-districts span { display: inline-flex; gap: 6px; align-items: center; color: var(--analytics-muted); }
+.overview-distribution-legend strong { color: var(--text, #f1f5f9); font-variant-numeric: tabular-nums; }
+.overview-districts { display: grid; gap: 12px; margin-top: 16px; }
+.overview-districts li { display: grid; grid-template-columns: minmax(110px, .9fr) minmax(50px, 1fr) 43px; align-items: center; gap: 10px; font-size: .75rem; }
+.overview-districts li div { display: grid; gap: 2px; }
+.overview-districts span { color: var(--text, #f1f5f9); }
+.overview-districts small { color: var(--analytics-muted); font-size: .65rem; }
+.overview-districts strong { text-align: right; }
+.overview-districts progress { width: 100%; height: 7px; border: 0; }
+.overview-activity { margin-top: 13px; }
+.overview-activity li { display: flex; gap: 8px; align-items: center; padding-block: 8px; border-bottom: 1px solid var(--panel-border); }
+.overview-activity li:last-child { border: 0; }
+.overview-activity .overview-panel-icon { width: 26px; height: 26px; }
+.overview-comparison-copy { margin-top: 9px !important; font-size: .82rem; color: var(--analytics-muted); line-height: 1.55; }
+.overview-comparison-copy strong { color: var(--text, #f1f5f9); }
+@media (max-width: 480px) {
+  .overview-map .analytics-panel-heading { flex-wrap: wrap; gap: 9px; }
+  .overview-map-footer .analytics-legend { gap: 5px 8px; }
+  .overview-donut { height: 120px; }
+}

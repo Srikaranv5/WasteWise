@@ -21,6 +21,10 @@ Simulation minutes start at zero. One day is 1,440 minutes. Demand is recorded a
 
 Volume is measured in liters, rates in liters per hour, time until full in hours, speed in kilometers per hour, and tailpipe emissions in kilograms of CO₂. Currency is CAD. A route reserves full bin capacity for each stop. A preview's planned pickup is an estimate. Only executing a collection changes stored or collected volume. Replay reads road and service segments from a recorded timeline.
 
+## Shared validation
+
+[domain/validation.ts](../src/domain/validation.ts) defines `ASSUMPTION_RANGES`, `WHOLE_NUMBER_ASSUMPTIONS` (service duration and maximum shift), `validAssumptionValue(field, value)`, and `validAssumptions(input)`. The engine, the store, persistence, and the Settings form all use these rules.
+
 ## View integration
 
 [domain/views.ts](../src/domain/views.ts) defines feature props. The store owns live and comparison configuration, selections, filters, previews, playback, and the timer. UI uses explicit initialize, reset, play, pause, step, speed, selection, scenario, preview, comparison, replay and settings actions. View-level adapters pass immutable data and callbacks to the feature modules. Compatible contract additions need agreement before they land.

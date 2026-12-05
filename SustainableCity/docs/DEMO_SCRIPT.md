@@ -1,6 +1,8 @@
 # WasteWise · 3:30 demonstration
 
-Start on Overview. Click **Demo mode** to restore the same city, clock, settings, and starting fill levels. The tour advances with the buttons along the top. Open the page once before the presentation so the browser can initialize the graphics layer.
+Start the production build with `run.bat preview` (or `npm run build` then `npm run preview`) and open it in Chrome. Start on Overview. Click **Demo mode** to restore the same city, clock, settings, and starting fill levels. The guide bar at the top shows "Step N of 6", and its button advances the tour in this order: **Open the digital twin**, **Announce the festival**, **Preview adaptive routes**, **Replay a completed shift**, **Compare both strategies**, **Finish demo**. Open the page once before the presentation so the browser can initialize the graphics layer; every workspace and the 3D scene preload in the background about a second after the page opens.
+
+The demo is a sandbox. It runs on default settings and saves nothing, so a presenter's own saved settings come back on the next reload. **Finish demo** and the close button hide the guide and leave the current results on screen. **Reset simulation** during the demo restarts the tour from step 1.
 
 | Time | On screen | What to say |
 | --- | --- | --- |
@@ -12,7 +14,7 @@ Start on Overview. Click **Demo mode** to restore the same city, clock, settings
 | 2:30–3:05 | Compare both strategies. Read the actual results from the page. | “Both policies receive the same demand, bins, fleet, and dispatch calendar. This run estimates [read distance or emissions change] while [read overflow outcome].” |
 | 3:05–3:30 | Settings or comparison result. | “A municipal pilot would start with one district, matched control shifts, read-only sensor ingestion, and dispatcher review. A subscription could cover fleet and district scale after a pilot validates results.” |
 
-If WebGL is unavailable, show the same view and truck replay on the 2D map. Use the selected bin panel to make the planned collection decision visible.
+If WebGL is unavailable, show the same view and truck replay on the 2D map. Use the selected bin panel to make the planned collection decision visible. If a judge asks for the numbers, **Download CSV** on Strategy Comparison saves the full table, labelled as simulated.
 
 ## Judge questions
 

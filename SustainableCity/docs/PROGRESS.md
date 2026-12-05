@@ -2,6 +2,8 @@
 
 Integration branch: `main`. A milestone reaches DONE after its acceptance checks pass on this branch.
 
+Current state (2026-12-05): release 1.0.0. M00–M18 are DONE and M19 is the only open milestone. The working folder is not a Git repository yet, so checkpoints from M05 onward are dated instead of hashed. See [HANDOFF.md](HANDOFF.md) for how to continue.
+
 | ID | Title | Priority | Owner | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- |
 | M00 | Project initialization | P0 | Integration | — | DONE |
@@ -18,11 +20,11 @@ Integration branch: `main`. A milestone reaches DONE after its acceptance checks
 | M11 | Analytics and route interfaces | P0 | Analytics | M01, M03 | DONE |
 | M12 | Full application integration | P0 | Integration | M05, M09, M10, M11 | DONE |
 | M13 | Animated collection vehicles | P1 | Maps | M08, M12 | DONE |
-| M14 | Presentation and demo mode | P0 | Integration | M12, M13 or 2D fallback | TODO |
-| M15 | Comprehensive end-to-end testing | P0 | Integration | M12 | TODO |
-| M16 | Performance optimization and bug fixing | P0 | Integration | M15 findings | TODO |
-| M17 | Final release and documentation | P0 | Integration | M14, M16 | TODO |
-| M18 | Optional final enhancements | P2 | Integration | M17 | TODO |
+| M14 | Presentation and demo mode | P0 | Integration | M12, M13 or 2D fallback | DONE |
+| M15 | Comprehensive end-to-end testing | P0 | Integration | M12 | DONE |
+| M16 | Performance optimization and bug fixing | P0 | Integration | M15 findings | DONE |
+| M17 | Final release and documentation | P0 | Integration | M14, M16 | DONE |
+| M18 | Optional final enhancements | P2 | Integration | M17 | DONE |
 | M19 | Toronto pilot district map | P1 | Integration + Engine + Maps | M12, contract review | TODO |
 
 ## M00 · Initialization
@@ -103,7 +105,7 @@ Render the same roads, districts, buildings, depot, bins, and trucks in a lazily
 
 - Tests: `npm run test:e2e`.
 - Results: the WebGL test ran (not skipped) in Chromium and passed. It covers the canvas, selection shared across both views, and camera reset. The forced WebGL-loss fallback test passed.
-- Known issues: the lazy `CityScene` chunk is 928 kB (253 kB gzip), which triggers Vite's 500 kB warning. Main and feature chunks are unaffected. This is a candidate for M16.
+- Known issues: the lazy `CityScene` chunk is 928 kB (253 kB gzip). M16 resolved the build warning by setting a documented 1,000 kB limit, because only this on-demand chunk exceeds 500 kB.
 - Checkpoint: 2026-12-05 local working tree.
 
 ## M09 · Live discrete-event simulation
@@ -151,6 +153,89 @@ Trucks in both maps follow recorded timeline segments, hold during service, retu
 - Tests: `npm run check`, `npm run test:e2e` (new `tests/e2e/vehicles.spec.ts`).
 - Results: all checks passed, with 45/45 unit tests and 15/15 browser tests. The new tests confirm that scrubbing a paused replay moves the 2D truck marker. In 3D, the canvas stays unchanged when nothing moves, redraws when the replay is scrubbed, and shows all three truck chips at the default zoom. 3D screenshots at the depot and mid-shift were reviewed by eye.
 - Known issues: the three parked chips overlap at the depot. They're still distinguishable by color.
+- Checkpoint: 2026-12-05 local working tree.
+
+## M14 · Presentation and demo mode
+
+Make the six-step guided demo repeatable and safe to present.
+
+- Changes:
+  - The demo guide shows "Step N of 6" and announces each step to screen readers.
+  - Page changes no longer scroll the clock out of view. Before the fix, the replay step opened scrolled 99 px down.
+  - The demo no longer overwrites saved preferences: the store saves only changed fields and nothing during a demo.
+  - "Finish demo" keeps the comparison on screen.
+  - The demo script matches the button labels.
+- Tests: `tests/e2e/operations.spec.ts` (demo twice from identical conditions) and `tests/e2e/workflows.spec.ts`. The workflow test applies custom settings, runs the full demo, checks the step counter, the in-view clock, and `scrollY = 0`, finishes, changes speed, reloads, and confirms the custom fuel price survived. The unit test in `src/state/operations.test.ts` reproduces the overwrite bug.
+- Results: all passed.
+- Known issues: none found.
+- Checkpoint: 2026-12-05 local working tree.
+
+## M15 · Comprehensive end-to-end testing
+
+Cover every workspace and the main user journeys in Chromium on desktop and phone viewports.
+
+- Added `tests/e2e/workflows.spec.ts` (9 tests):
+  - overview alert to map with filters cleared;
+  - bin explorer filters, search, and clear;
+  - route preview, truck and stop inspection, and completed-shift replay from the Route Optimizer;
+  - 8× live play and pause;
+  - chart metric switch and CSV download;
+  - phone comparison layout;
+  - invalid settings named without restarting the run;
+  - demo preference safety;
+  - navigation from the preload cache with further script requests blocked.
+- Also added: 2 unit tests for the store (preference safety and the 30-day end of run), 2 for CSV export, 1 for the comparison table and download, and 1 for whole-minute settings validation.
+- Exploratory review: screenshots of every page on desktop (1440 × 900) and phone (390 × 844) and of all six demo steps, with console errors collected.
+- Results: 51/51 unit tests passed on three consecutive runs, and 24/24 browser tests passed on two consecutive runs. No page or console errors. The only console warnings came from headless Chromium's software WebGL driver.
+- Findings fixed in M16: page-change scroll, demo preference overwrite, main focus ring, phone table clipping, bar chart zero baseline, "co₂" heading case, native-only settings validation, first-visit loading delay.
+- Checkpoint: 2026-12-05 local working tree.
+
+## M16 · Performance optimization and bug fixing
+
+Measure live and comparison performance and fix the M15 findings.
+
+- Measurements:
+  - Store tick at 8× (240 simulated minutes) over a full 30-day run: mean 0.5 ms, 95th percentile 1.6 ms, maximum 14 ms, with no growth late in the run. The ledger holds 7,861 events at day 30.
+  - 14-day comparison: 39 ms.
+  - 10 s of 8× live play on Overview, the 2D map, and the Route Optimizer: zero long tasks (over 50 ms).
+- Changes:
+  - Workspaces and the 3D scene preload 1.2 s after startup.
+  - Documented 1,000 kB chunk warning limit for the lazy 3D scene.
+  - Focus and scroll fixes, the stacked phone table, the chart axis, and the heading case.
+  - Settings now validates in the app: each invalid field is named, marked `aria-invalid`, and focused, using the shared `validAssumptionValue` rule.
+- Tests: `npm run check`, `npm run test:e2e`.
+- Results: all passed, and the build has no warnings.
+- Known issues: 3D frame rate on the presentation machine is unmeasured (headless Chromium uses software WebGL). Rehearse on the real hardware.
+- Checkpoint: 2026-12-05 local working tree.
+
+## M17 · Final release and documentation
+
+Version, document, and verify the release.
+
+- Changes:
+  - Version 1.0.0 in `package.json` and `package-lock.json`.
+  - New `CHANGELOG.md` and `docs/HANDOFF.md`.
+  - Rewritten README.
+  - Updated architecture, decisions, contracts, methodology, demo script, and known limitations.
+  - `AGENTS.md` and `CLAUDE.md` now point to the handoff.
+  - Settings explains the percentage sign convention.
+- Tests: `npm run check`, `npm run test:e2e`, and `run.bat` in both modes.
+- Results: all passed. See the final verification in [HANDOFF.md](HANDOFF.md).
+- Known issues: Node 22 and Git are not installed on the release machine (see Known limitations).
+- Checkpoint: 2026-12-05 local working tree.
+
+## M18 · Optional final enhancements
+
+Small additions that help judges and presenters without changing contracts.
+
+- Added:
+  - **Download CSV** on Strategy Comparison: UTF-8 with a byte order mark, labelled as simulated, with scenario, duration, and seed metadata and the page's sign convention.
+  - Per-field Settings validation messages.
+  - The demo step counter.
+  - The Windows `run.bat` launcher.
+- Tests: `src/features/comparison/comparisonMetrics.test.ts`, `src/features/comparison/Comparison.test.tsx`, `src/features/settings/Settings.test.tsx`, and the CSV download browser test.
+- Results: all passed.
+- Known issues: none found.
 - Checkpoint: 2026-12-05 local working tree.
 
 ## M19 · Toronto pilot district map (planned)

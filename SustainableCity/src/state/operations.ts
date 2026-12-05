@@ -223,10 +223,17 @@ export function createOperationsStore(engine: Engine, storage: StorageAccess = (
       setDemoStep: (demoStep) => set({ demoStep }),
     }
   })
+  // Persist only the preference fields a user changes outside demo mode. Demo mode runs on default settings,
+  // so saving the whole object after a demo would silently overwrite the user's stored choices.
+  let stored = preferences
   store.subscribe((state, previous) => {
-    if (state.preferences !== previous.preferences && state.demoStep === null) {
-      savePreferences(storage, state.preferences)
+    if (state.preferences === previous.preferences || state.demoStep !== null) return
+    const changes: Partial<Record<keyof Preferences, unknown>> = {}
+    for (const key of Object.keys(state.preferences) as (keyof Preferences)[]) {
+      if (state.preferences[key] !== previous.preferences[key]) changes[key] = state.preferences[key]
     }
+    stored = { ...stored, ...changes } as Preferences
+    savePreferences(storage, stored)
   })
   return store
 }

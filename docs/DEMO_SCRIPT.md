@@ -44,3 +44,12 @@ Serve the production build locally and open `http://127.0.0.1:4173/`. Confirm th
 | 3:05–3:30 | **Finish demo.** Open Settings for the data sources and the distinct 2026 residential calendar context. Explain what needs validation in a real municipal trial. |
 
 If asked about usable data, explain that the City provides mapped street furniture and seasonal service frequency. The model supplies the exact weekdays, hours, generation and fill. If asked about route accuracy, explain that source intersection IDs and one-way codes control graph connectivity. A real deployment would need verified turn, access, fleet and dispatch instructions.
+
+## Living Toronto tour
+
+1. Open Digital Twin in 3D and choose **Living Toronto tour**. Show the moving traffic and the 09:00 Toronto clock. Orbit or open Fullscreen.
+2. Choose **Inspect a street bin**. Read the source ID, documented position and simulated fill. Switch between **Street level** and **Inspect bin** to show the road and the physical model.
+3. Choose **Plan the collection**. Inspect the calculated stop assignments and truck capacities.
+4. Choose **Follow a scheduled truck**. The scene opens just before its first scheduled pickup with the truck follow camera and its bin selected.
+5. Choose **Watch collection**. Follow the arrival, the receptacle highlight and the change in recorded fill. Pause and scrub to show the same pickup again.
+6. Choose **Compare outcomes**. Read overflow and collected volume alongside estimated cost and emissions. **Finish tour** leaves the comparison visible.

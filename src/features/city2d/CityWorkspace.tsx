@@ -1,8 +1,13 @@
+import { visualFill } from './visualFill'
+import { PRESETS,type CameraMode,type GraphicsReport,type Preset } from '../city3d/graphics'
+import { recordedBins } from './recordedBins'
+import { forecastBins } from '../../engine/forecast/forecast'
+import { torontoClock } from '../../engine/simulation/calendar'
 import { Box, ChevronRight, CircleDot, Crosshair, Layers3, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Search, Truck, X } from 'lucide-react'
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CATEGORY_LABELS, TRUCK_IDS } from '../../domain/config'
 import { fillColor, fillFraction } from '../../domain/geometry'
-import type { BinSpec, RouteTimeline, SimulationEvent, SimulationRun } from '../../domain/model'
+import type { BinSpec, DemandTape, RouteTimeline, SimulationEvent, SimulationRun } from '../../domain/model'
 import { EMPTY_CITY_FILTERS, type CityFilters, type CityWorkspaceProps } from '../../domain/views'
 import Map2D from './Map2D'
 import {
@@ -76,8 +81,12 @@ function BinDetails({ bin, data }: { bin: BinSpec; data: CityWorkspaceProps }) {
   const profile = data.city.metadata.collection
   const collection = data.run.events.filter(
     (event): event is Extract<SimulationEvent, { type: 'collection' }> =>
-      event.type === 'collection' && event.binId === bin.id,
+      event.type === 'collection' && event.binId === bin.id && event.minute<=data.run.snapshot.minute,
   ).slice(-3).reverse()
+  const recordedRoute=data.replay?data.run.timelines.find(t=>t.id===data.replay?.timelineId):null
+  const assignment=recordedRoute?data.run.plans.find(p=>p.id===recordedRoute.planId):data.plan
+  const assignedTruck=assignment?.routes.find(route=>route.stops.some(stop=>stop.binId===bin.id))?.truckId
+  const overflow=data.run.events.filter(event=>event.type==='overflow'&&event.binId===bin.id&&event.minute<=data.run.snapshot.minute).at(-1)
   return (
     <section className="ww-city-bin-detail" aria-label="Bin details">
       <div className="ww-city-detail-heading">
@@ -94,6 +103,7 @@ function BinDetails({ bin, data }: { bin: BinSpec; data: CityWorkspaceProps }) {
         <h3>{details.provenance === 'estimated' ? 'Estimated receptacle location' : 'Documented receptacle location'}</h3>
         <p>{details.street ?? 'Street litter receptacle'} · Asset type {details.receptacleType}</p>
         {site && <p><a href={site.sourceUrl} target="_blank" rel="noreferrer">{site.title}</a> · {details.sourceRecordId}</p>}
+        <p>Illustrative street furniture · Modeled waste stream</p>
         <p>Recorded point {details.originalPosition[1].toFixed(5)}° N, {Math.abs(details.originalPosition[0]).toFixed(5)}° W</p>
         <p>{liters.format(details.snapDistanceMetres)} m to modeled road access</p>
         <p>{details.collectionFrequency
@@ -106,6 +116,9 @@ function BinDetails({ bin, data }: { bin: BinSpec; data: CityWorkspaceProps }) {
       </div>
       <p className="ww-city-fill-caption">{liters.format(state?.fillL ?? 0)} L of {liters.format(bin.capacityL)} L{details ? ' modeled capacity' : ''}</p>
       <dl className="ww-city-bin-metrics">
+        <div><dt>Remaining capacity</dt><dd>{liters.format(Math.max(0,bin.capacityL-(state?.fillL??0)))} L</dd></div>
+        <div><dt>Assigned truck</dt><dd>{assignedTruck??'Unassigned'}</dd></div>
+        {overflow?.type==='overflow'&&<div><dt>Last overflow</dt><dd>{liters.format(overflow.volumeL)} L · {formatCityTime(overflow.minute)}</dd></div>}
         <div><dt>Time to full</dt><dd>{forecast?.etaFullHours == null ? 'Unavailable' : forecast.etaFullHours === 0 ? 'Full now' : `${forecast.etaFullHours.toFixed(1)} h`}</dd></div>
         <div><dt>Priority</dt><dd className={`ww-city-priority-${forecast?.priority ?? 'normal'}`}>{forecast?.priority ?? 'Unavailable'}</dd></div>
         <div><dt>{data.run.config.forecastHorizonHours} h forecast</dt><dd>{forecast ? `${Math.round(forecast.predictedFillFraction * 100)}%` : 'Unavailable'}</dd></div>
@@ -197,7 +210,15 @@ function GeographicFilters({ city, filters, updateFilters }: Pick<CityWorkspaceP
   </details>
 }
 
-export default function CityWorkspace(data: CityWorkspaceProps) {
+interface LivingCityProps extends CityWorkspaceProps {
+  readonly tape: DemandTape
+  readonly toggleLive: () => void
+  readonly changeSpeed: (speed: number) => void
+  readonly startCityTour: () => void
+  readonly tourStep: number | null
+}
+
+export default function CityWorkspace(data: LivingCityProps) {
   const {
     city, run, filters, updateFilters, mode, setMode, selectedBinId, selectBin, selectedTruckId, selectTruck,
     replay, livePlaying, liveSpeed, plan,
@@ -205,11 +226,62 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
   const [resetCount, setResetCount] = useState(0)
   const [layers, setLayers] = useState(DEFAULT_MAP_LAYERS)
   const [topDown, setTopDown] = useState(false)
-  const [lowQuality, setLowQuality] = useState(false)
+  const [preset,setPreset]=useState<Preset>('Balanced')
+  const [quality,setQuality]=useState<Preset>('Balanced')
+  const [density,setDensity]=useState<number>(PRESETS.Balanced.count)
+  const [trafficPlaying,setTrafficPlaying]=useState(true)
+  const [status,setStatus]=useState(true)
+  const [cameraMode,setCameraMode]=useState<CameraMode>('overview')
+  const [report,setReport]=useState<GraphicsReport>({fps:0,renderer:''})
+  const [fullscreen,setFullscreen]=useState(false)
+  const card=useRef<HTMLElement>(null)
+  const badSamples=useRef(0)
+  const rendererChecked=useRef(false)
+  const effectiveCount=Math.min(density,PRESETS[quality].max)
+  function choosePreset(value:Preset){
+    setPreset(value);setQuality(value);setDensity(PRESETS[value].count);badSamples.current=0
+  }
+  const onReport=useCallback((sample:GraphicsReport)=>{
+    setReport(sample)
+    if(!rendererChecked.current){
+      rendererChecked.current=true
+      if(/swiftshader|llvmpipe|software rasterizer/i.test(sample.renderer))setQuality('Performance')
+    }
+    badSamples.current=sample.fps>0&&sample.fps<32?badSamples.current+1:0
+    if(badSamples.current>=2){
+      badSamples.current=0
+      setQuality(q=>q==='Ultra'?'Balanced':'Performance')
+      if(quality==='Performance')setDensity(n => n <= 12 ? n : Math.max(12, Math.floor(n * .75)))
+    }
+  },[quality])
+  useEffect(()=>{
+    const sync=()=>setFullscreen(document.fullscreenElement===card.current)
+    document.addEventListener('fullscreenchange',sync)
+    return ()=>document.removeEventListener('fullscreenchange',sync)
+  },[])
+  async function toggleFullscreen(){
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else if(card.current?.requestFullscreen){try{await card.current.requestFullscreen()}catch{setFullscreen(v=>!v)}}
+    else setFullscreen(v=>!v)
+  }
+  useEffect(()=>{
+    if(!fullscreen)return
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setFullscreen(false)}
+    window.addEventListener('keydown',escape);return ()=>window.removeEventListener('keydown',escape)
+  },[fullscreen])
+  useEffect(()=>{
+    if(data.tourStep===0){setCameraMode('overview');setTrafficPlaying(true);setResetCount(c=>c+1)}
+    if(data.tourStep===1)setCameraMode('bin')
+    if(data.tourStep===3)setCameraMode('follow')
+  },[data.tourStep])
   const { metadata } = city
   const reducedMotion = useReducedCityMotion()
   const nodes = useMemo(() => new Map(city.nodes.map((node) => [node.id, node])), [city.nodes])
-  const markers = useMemo(() => getBinMarkers(city, run, filters, data.forecasts), [city, run, filters, data.forecasts])
+  const replaying=!!replay
+  const history=useMemo(()=>replaying?recordedBins(run,data.tape):null,[run,data.tape,replaying])
+  const displayRun=useMemo(()=>history&&replay?{...run,snapshot:{...run.snapshot,minute:replay.minute,bins:history(replay.minute)}}:run,[run,replay,history])
+  const forecasts=useMemo(()=>history?forecastBins(displayRun.snapshot,city,run.config):data.forecasts,[history,displayRun,city,run.config,data.forecasts])
+  const markers = useMemo(() => getBinMarkers(city, displayRun, filters, forecasts), [city, displayRun, filters, forecasts])
   const visibleMarkers = useMemo(() => layers.bins ? markers.map((marker) => ({
     ...marker, color: markerDisplayColor(marker, layers),
   })) : [], [layers, markers])
@@ -223,6 +295,8 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
   const readClock = useMapClock(
     timeline?.id ?? city.id, minute, playing && !reducedMotion, replayActive ? 2.5 * replay.speed : 30 * liveSpeed,
   )
+  const fillAt=useMemo(()=>visualFill(displayRun,data.tape,minute,playing?(replayActive?2.5*(replay?.speed??1):30*liveSpeed):0),
+    [displayRun,data.tape,minute,playing,replayActive,replay?.speed,liveSpeed])
   const routes = useMemo<readonly RouteOverlay[]>(() => {
     const recorded = timeline ? [timeline.route] : completed.map(({ route }) => route)
     const planned = !timeline && layers.planned ? (plan?.routes ?? []).filter((route) => !recorded.includes(route)) : []
@@ -244,9 +318,18 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
       parked: { x: depot.x + (index - 1) * 0.008, y: depot.y },
     }))
   }, [city, nodes, run, selectedTruckId, timeline, visualLatencyMinutes])
+  const localTime=torontoClock(city.metadata.collection.startDate,minute)
+  const servicing=trucks.flatMap(t=>t.timeline?.route.stops.filter(s=>minute>=s.arrivalMinute&&minute<s.arrivalMinute+s.serviceMinutes).map(s=>t.id+' · '+s.binId)??[])
+  const activeTrucks=trucks.filter(t=>t.timeline&&minute>=t.timeline.startMinute&&minute<t.timeline.endMinute).length
+  function chooseCamera(value:CameraMode){
+    if((value==='bin'||value==='street')&&!selectedBinId)selectBin(markers[0]?.spec.id??city.bins[0].id)
+    if(value==='follow'&&!selectedTruckId)selectTruck(trucks.find(t=>t.timeline)?.id??trucks[0].id)
+    setTopDown(false);setCameraMode(value);setResetCount(v=>v+1)
+  }
   const scene: MapSceneProps = {
     city, nodes, markers: visibleMarkers, selectedBinId, onSelectBin: selectBin, onSelectTruck: selectTruck,
-    routes, trucks, resetCount, animated: playing && !reducedMotion, reducedMotion, readClock, layers, topDown, lowQuality,
+    routes, trucks, resetCount, animated: playing && !reducedMotion, reducedMotion, readClock, layers, topDown,
+    living:{fillAt,quality,count:effectiveCount,trafficPlaying,resetKey:run.config,cameraMode,onExplore:()=>setCameraMode('free'),report:onReport,status},
   }
   function toggleLayer(layer: keyof MapLayers) {
     setLayers((previous) => ({ ...previous, [layer]: !previous[layer],
@@ -261,7 +344,7 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
         <div>
           <div className="ww-city-caption"><Layers3 size={15} /> {metadata.regionName}</div>
           <h1>Digital Twin</h1>
-          <p>Inspect documented receptacles, public service areas, and simulated collection routes.</p>
+          <p>Real Toronto geography · Simulated traffic and waste operations</p>
         </div>
         <div className="ww-city-mode" aria-label="City view">
           <button type="button" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}><MapIcon size={16} /> 2D Map</button>
@@ -270,7 +353,7 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
       </header>
 
       <div className="ww-city-layout">
-        <section className="ww-city-map-card" aria-label="City visualization">
+        <section ref={card} className={'ww-city-map-card'+(fullscreen?' ww-city-fullscreen':'')} aria-label="City visualization">
           <div className="ww-city-map-toolbar">
             <span><MapPin size={16} /> {city.name}</span>
             <div>
@@ -281,11 +364,19 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
                   {TRUCK_IDS.map((id) => <option key={id} value={id}>{id}</option>)}
                 </select>
               </label>
-              <button type="button" className="ww-city-text-button" aria-label="Reset map camera" onClick={() => setResetCount((count) => count + 1)}>
+              <button type="button" className="ww-city-text-button" aria-label="Reset map camera" onClick={() => chooseCamera('overview')}>
                 <Crosshair size={16} /><span>Reset view</span>
               </button>
             </div>
           </div>
+          {mode==='3d'&&<div className="ww-city-controls">
+            <label>Camera <select aria-label="City camera" value={cameraMode} onChange={event=>chooseCamera(event.target.value as CameraMode)}>
+              <option value="overview">Overview</option><option value="free">Free exploration</option><option value="street">Street level</option>
+              <option value="bin">Inspect bin</option><option value="follow">Follow truck</option></select></label>
+            <label>Graphics <select aria-label="Graphics preset" value={preset} onChange={event=>choosePreset(event.target.value as Preset)}>
+              {Object.keys(PRESETS).map(p=><option key={p}>{p}</option>)}</select></label>
+            <button onClick={data.startCityTour}>Living Toronto tour</button><button aria-pressed={fullscreen} onClick={()=>void toggleFullscreen()}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>
+          </div>}
           <details className="ww-map-layers">
             <summary>Map layers and display</summary>
             <div>
@@ -294,14 +385,31 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
               </label>)}
               {mode === '3d' && <>
                 <label><input type="checkbox" checked={topDown} onChange={(event) => {
-                  setTopDown(event.target.checked); setResetCount((count) => count + 1)
+                  setCameraMode('overview');setTopDown(event.target.checked); setResetCount((count) => count + 1)
                 }} />Top-down camera</label>
-                <label><input type="checkbox" checked={lowQuality} onChange={(event) => setLowQuality(event.target.checked)} />Low graphics quality</label>
+                <label><input type="checkbox" checked={status} onChange={event=>setStatus(event.target.checked)}/>Bin status markers</label>
+                <label><input type="checkbox" checked={trafficPlaying} onChange={event=>setTrafficPlaying(event.target.checked)}/>Animate civilian traffic</label>
+                <label>Traffic density <input aria-label="Traffic density" type="range" min="0" max={PRESETS[preset].max} value={density}
+                  onChange={event=>setDensity(event.currentTarget.valueAsNumber)}/>{effectiveCount}</label>
+                <small>{report.renderer} {report.fps>0&&(' · '+report.fps+' FPS')} · {quality}{quality!==preset?' (automatically reduced)':''}</small>
               </>}
             </div>
           </details>
           <div className="ww-city-map-stage" aria-label={mode === '3d' ? '3D city view' : '2D city map'} role="region">
             {mode === '2d' ? <Map2D {...scene} /> : <ThreeView scene={scene} />}
+            {mode==='3d'&&<div className="ww-living-hud" data-quality={quality} data-cars={effectiveCount} aria-label="City activity">
+              <strong>{localTime.time} · {replayActive?'Replay':'Toronto'} · {playing?'Running':'Paused'}</strong>
+              <span>{effectiveCount} cars · {activeTrucks} active trucks · {city.bins.length} bins · {city.bins.filter(b=>displayRun.snapshot.bins[b.id].fillL>=b.capacityL*.9).length} critical</span>
+              {servicing.length>0&&<span>Servicing {servicing.join(', ')}</span>}
+              <div><button aria-label={playing?'Pause city':'Play city'} onClick={() => {
+                if (replay && timeline) {
+                  data.updateReplay(replay.minute >= timeline.endMinute ? { minute: timeline.startMinute, playing: true } : { playing: !replay.playing })
+                } else data.toggleLive()
+              }}>{playing?<Pause size={14}/>:<Play size={14}/>}</button>
+              <select aria-label="City clock speed" value={replay?.speed??liveSpeed} onChange={e=>replay?data.updateReplay({speed:Number(e.target.value)}):data.changeSpeed(Number(e.target.value))}>
+                {[1,2,4,8].map(v=><option key={v} value={v}>{v}×</option>)}</select></div>
+            </div>}
+            {fullscreen&&selectedBin&&<div className="ww-fullscreen-details"><BinDetails bin={selectedBin} data={{...data,run:displayRun,forecasts}}/></div>}
             <div className="ww-map-attribution">
               <a href={metadata.sources[0]?.licenceUrl} target="_blank" rel="noreferrer">{metadata.sources[0]?.attribution}</a>
             </div>
@@ -361,7 +469,7 @@ export default function CityWorkspace(data: CityWorkspaceProps) {
             </div>
             <GeographicFilters city={city} filters={filters} updateFilters={updateFilters} />
           </div>
-          {selectedBin && <BinDetails bin={selectedBin} data={data} />}
+          {selectedBin && <BinDetails bin={selectedBin} data={{...data,run:displayRun,forecasts}} />}
           <div className="ww-city-directory">
             {markers.length === 0 ? (
               <div className="ww-city-empty" role="status"><CircleDot size={19} /><p>No bins match these filters.</p>

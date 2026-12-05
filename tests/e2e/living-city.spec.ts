@@ -1,0 +1,76 @@
+import { expect, test } from '@playwright/test'
+
+test('selects physical street furniture, shares the selection and controls the fleet display', async ({
+  page,
+}) => {
+  test.setTimeout(65000)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  await page.goto('/#twin')
+  const camera = page.getByRole('combobox', { name: 'City camera', exact: true })
+  const canvas = page.getByLabel('3D city canvas').locator('canvas')
+  await canvas.waitFor()
+  await page.getByLabel('Graphics preset').selectOption('Ultra')
+  const hud = page.getByLabel('City activity')
+  await expect(hud).toContainText('144 cars')
+  await page.getByText('Map layers and display').click()
+  await page.getByLabel('Traffic density').press('End')
+  await expect(hud).toContainText('200 cars')
+  await page.getByLabel('Animate civilian traffic').uncheck()
+  await page.getByLabel('Graphics preset').selectOption('Performance')
+  await expect(hud).toContainText('32 cars')
+  await camera.selectOption('bin')
+  const detail = page.getByRole('region', { name: 'Bin details' })
+  const bin = await detail.getByRole('heading', { level: 2 }).innerText()
+  await expect(detail.getByText('Remaining capacity')).toBeVisible()
+  await page.getByRole('button', { name: 'Close bin details' }).click()
+  // The eye targets the physical model at 74 cm above its real point.
+  await expect(async () => {
+    const box = await canvas.boundingBox()
+    if (!box) throw Error('3D surface is missing')
+    await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } })
+    await expect(detail.getByRole('heading', { name: bin })).toBeVisible({ timeout: 700 })
+  }).toPass({ timeout: 8000 })
+  await page.getByRole('button', { name: '2D Map', exact: true }).click()
+  await expect(detail.getByRole('heading', { name: bin })).toBeVisible()
+  await page.getByRole('button', { name: '3D City', exact: true }).click()
+  await camera.selectOption('street')
+  await page.getByRole('button', { name: 'Reset map camera' }).click()
+  await expect(camera).toHaveValue('overview')
+  await page.getByRole('button', { name: 'Fullscreen', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
+  expect(errors).toEqual([])
+})
+
+test('repeats the living tour offline and shows a real drop in recorded bin fill', async ({ page, baseURL }) => {
+  test.setTimeout(80000)
+  const outside: string[] = [],
+    errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.route('**/*', (route) => {
+    if (new URL(route.request().url()).origin === new URL(baseURL!).origin) return route.continue()
+    outside.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/#twin')
+  await page.getByRole('button', { name: 'Living Toronto tour' }).click()
+  await expect(page.getByLabel('City activity')).toContainText('Running')
+  const guide = page.getByRole('region', { name: 'Demo guide' })
+  for (const title of ['Inspect a street bin', 'Plan the collection', 'Follow a scheduled truck'])
+    await guide.getByRole('button', { name: title }).click()
+  await expect(page.getByLabel('City camera', { exact: true })).toHaveValue('follow')
+  const fill = page.getByRole('progressbar', { name: 'Current fill' })
+  const initial = Number(await fill.getAttribute('aria-valuenow'))
+  expect(initial).toBeGreaterThan(0)
+  await guide.getByRole('button', { name: 'Watch collection' }).click()
+  await expect.poll(async () => Number(await fill.getAttribute('aria-valuenow'))).toBeLessThan(initial)
+  await guide.getByRole('button', { name: 'Compare outcomes' }).click()
+  await expect(page.getByRole('rowheader', { name: 'Estimated tailpipe CO₂' })).toBeVisible()
+  await guide.getByRole('button', { name: 'Finish tour' }).click()
+  expect(outside).toEqual([])
+  expect(errors).toEqual([])
+})

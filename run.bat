@@ -26,7 +26,7 @@ if errorlevel 1 (
 :found
 for /f "delims=" %%V in ('node -v') do echo Using Node %%V
 
-if not exist "node_modules\" (
+if not exist "node_modules\.bin\vite.cmd" (
   echo Installing dependencies, first run only...
   call npm ci --no-audit --no-fund
   if errorlevel 1 (

@@ -4,7 +4,7 @@ import hooks from 'eslint-plugin-react-hooks'
 import typescript from 'typescript-eslint'
 
 export default typescript.config(
-  { ignores: ['dist', 'coverage', 'playwright-report', 'test-results', '.geo-cache.local'] },
+  { ignores: ['**/dist/**', '**/coverage/**', '**/playwright-report/**', '**/test-results/**', '**/.geo-cache.local/**'] },
   js.configs.recommended,
   ...typescript.configs.recommended,
   {

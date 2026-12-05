@@ -2,7 +2,7 @@
 
 Integration branch: `main`. A milestone reaches DONE after its acceptance checks pass on this branch.
 
-Current integration (2026-12-05): release 1.1.0. M00–M18 built the 1.0.0 simulator, M19 added the Toronto public litter pilot, and M20 made Toronto the only map. Earlier dated checkpoint notes, including Harbor City mentions under M00–M19, remain as historical records.
+Current integration (2026-12-05): release 1.1.0. M00–M18 built the 1.0.0 simulator, M19 added the Toronto public litter pilot, and M20 made Toronto the only map. The [Living Toronto update](#m20--living-toronto-graphics-update) adds the immersive 3D scene and records current verification. Earlier dated checkpoint notes, including Harbor City mentions under M00–M19, remain historical.
 
 | ID | Title | Priority | Owner | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -303,3 +303,35 @@ Remove the fictional Harbor City and make the Toronto Pilot the only map. Accept
 - Changes: removed `createCity` and the procedural generator, the dataset selector and `?city=` parameter, and Harbor-only rendering. Added `GeographicCity`, the startup loader screen with **Try again**, the Riverside demand event as the only scenario event, and the shared test fixture `src/test-fixtures/toronto.ts`. The preferences key `wastewise.preferences.toronto.v1` is kept so earlier saved settings load.
 - Results: `npm run check` passed with typecheck, lint, 53/53 unit tests in 15 files, and a production build. `npx playwright test` passed 27/27 Chromium cases.
 - Known issues: none new. The limitations in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) still apply.
+
+## M20 · Living Toronto graphics update
+
+This update follows the Toronto-only milestone above. The rollback branch `checkpoint/toronto-before-living-city` points to `a3740e1`. Development is on the `main` working tree. The baseline Chromium run passed 27 cases. Baseline lint included an ignored historical build in the nested workspace; the lint ignore now applies to generated artifacts at either depth.
+
+- Streets retain Toronto polylines, one-way arcs, roof footprints and receptacle coordinates. Street surfaces, architectural detailing, foliage, civilian vehicles, traffic signals and housing appearance are illustrative.
+- Rendered traffic has seeded closed routes, real-time interpolation, car following and signal phases. It pauses with the city. Instancing, mesh merging, tile culling, distance-based detail and reduced render resolution manage GPU cost.
+- Operational trucks display the authoritative timeline and highlight scheduled service. The physical bin remains selectable in 3D and in the 2D fallback. Replay reconstructs pre-pickup and post-pickup fill. It does not add ledger events.
+- Toronto keeps its existing dataset recovery and local 2D fallback. Harbor City was removed before this update.
+- The presentation tour takes viewers from a seeded morning through an adaptive preview, a recorded stop and the paired comparison. The original walkthrough is still available.
+- Windows and macOS use the same Node 22 project. `run.command` started Vite successfully on macOS. Windows launch and the target RTX 4070 adapter require verification on the demonstration machine.
+
+### Local verification on 2026-12-05
+
+On Node 22.23.5, `npm run check` passed strict TypeScript, ESLint, 59 unit and component tests in 17 files, and the production build. `npm run test:e2e` passed all 29 Chromium cases, including click selection of physical models, offline tour and pickup replay, existing 2D/3D workflows, context loss, and dataset recovery. The software-WebGL replay test covers 26 hourly renders and retains its paused canvas assertions with a targeted 60-second limit.
+
+The benchmark rendered a 1920×1080 viewport in headed Chromium 143.0.7499.4. WebGL reported ANGLE Metal on the Apple M1 Pro.
+
+| Preset and view | Drawing buffer | Civilian vehicles | GPU-completed FPS | 95th-percentile frame interval |
+| --- | --- | ---: | ---: | ---: |
+| Performance, overview orbit | 1536×864 | 32 | 119.8 | 9.3 ms |
+| Performance, street | 1536×864 | 32 | 119.9 | 9.3 ms |
+| Balanced, overview orbit | 1920×1080 | 48 | 119.9 | 9.3 ms |
+| Balanced, street | 1920×1080 | 48 | 119.9 | 9.3 ms |
+| Ultra, overview orbit | 1920×1080 | 144 | 120.0 | 9.3 ms |
+| Ultra, street | 1920×1080 | 144 | 119.9 | 9.3 ms |
+| Ultra, street at maximum density | 1920×1080 | 200 | 119.7 | 9.3 ms |
+| Ultra, recorded truck follow | 1920×1080 | 144 | 119.9 | 9.3 ms |
+
+The seven-day paired simulation took 123.9 ms cold and 53.1 ms at the warm median. Before the change the corresponding measurements were 138.7 ms and 62.2 ms on the same Mac. Each graphics sample runs for eight seconds. The 120 Hz Mac display limits the observed rate. Earlier street samples fell below 30 FPS with continuous full-area shadow updates. Tighter shadow coverage and periodic refreshes addressed that regression.
+
+See the [benchmark instructions](../README.md#benchmark-the-presentation-machine) and [Living Toronto tour](DEMO_SCRIPT.md#living-toronto-tour).

@@ -1,3 +1,4 @@
+import type { CameraMode, GraphicsReport, Preset } from '../city3d/graphics'
 import { TRUCK_COLORS, TRUCK_IDS } from '../../domain/config'
 import { fillColor, fillFraction, lerpPoint } from '../../domain/geometry'
 import type { BinSpec, City, Forecast, GeographicCity, PlaybackSegment, Point, RoadEdge, RoadNode, RouteTimeline, SimulationRun } from '../../domain/model'
@@ -58,7 +59,10 @@ export interface MapSceneProps {
   readonly readClock: () => number
   readonly layers: MapLayers
   readonly topDown: boolean
-  readonly lowQuality: boolean
+  readonly living: {
+    fillAt:(id:string,minute:number)=>number; quality:Preset; count:number; trafficPlaying:boolean; resetKey:object; cameraMode:CameraMode
+    onExplore:()=>void; report:(report:GraphicsReport)=>void; status:boolean
+  }
 }
 
 const forecastColors = { normal: '#40d8a0', watch: '#facc63', high: '#fb923c', critical: '#f87171' }

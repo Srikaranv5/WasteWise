@@ -36,6 +36,15 @@ const DEMO = [
   { text: 'Read the estimated emissions and costs alongside overflow and service quality.', next: 'Finish demo' },
 ] as const
 
+const CITY_TOUR = [
+  {text:'Explore the morning traffic on Toronto streets.',next:'Inspect a street bin'},
+  {text:'Read this bin’s simulated fill, remaining capacity and forecast.',next:'Plan the collection'},
+  {text:'Review the adaptive fleet assignments.',next:'Follow a scheduled truck'},
+  {text:'This recorded truck is approaching its first collection. Watch its street receptacle.',next:'Watch collection'},
+  {text:'The recorded pickup updates the bin’s fill. Scrub the replay to inspect the stop.',next:'Compare outcomes'},
+  {text:'Compare both policies using identical demand.',next:'Finish tour'},
+] as const
+
 function currentPage(): Page {
   return NAVIGATION.find(({ page }) => '#' + page === location.hash)?.page ?? 'overview'
 }
@@ -104,7 +113,53 @@ function Workspace({ city }: { readonly city: GeographicCity }) {
     navigate('twin')
   }
 
+  const [cityTour, setCityTour] = useState(false)
+
+  function startCityTour() {
+    setCityTour(true)
+    state.startDemo()
+    state.advanceTo(9 * 60)
+    state.play()
+    navigate('twin')
+  }
+
+  function advanceTour(step: number) {
+    state.setDemoStep(step === CITY_TOUR.length - 1 ? null : step + 1)
+    if (step === 0) {
+      // Start inspection at the same observation time on every run.
+      state.startDemo()
+      state.setDemoStep(1)
+      state.advanceTo(600)
+      const sample = store.getState()
+      const bin = sample.city.bins.find((item) => sample.forecasts[item.id]?.eligible) ?? sample.city.bins[0]
+      inspectBin(bin.id)
+    } else if (step === 1) {
+      state.previewRoutes()
+      navigate('routes')
+    } else if (step === 2) {
+      state.advanceTo(dispatchEndMinute(state.run.config, state.city))
+      const { run } = store.getState()
+      const timeline = run.timelines.find((item) => item.route.stops.length && run.completedRouteIds.includes(item.id))
+      if (timeline) {
+        const stop = timeline.route.stops[0]
+        state.startReplay(timeline)
+        state.selectBin(stop.binId)
+        state.updateReplay({ minute: Math.max(timeline.startMinute, stop.arrivalMinute - 2), playing: false })
+      }
+      navigate('twin')
+    } else if (step === 3) {
+      state.updateReplay({ playing: true })
+    } else if (step === 4) {
+      state.clearReplay()
+      state.runComparison()
+      navigate('comparison')
+    } else {
+      setCityTour(false)
+    }
+  }
+
   function startDemo() {
+    setCityTour(false)
     state.startDemo()
     navigate('overview')
   }
@@ -147,14 +202,15 @@ function Workspace({ city }: { readonly city: GeographicCity }) {
   }
 
   const view = { city: state.city, run: state.run, forecasts: state.forecasts, metrics: state.metrics }
-  const demo = state.demoStep === null ? undefined : DEMO[state.demoStep]
+  const demo = state.demoStep === null ? undefined : (cityTour?CITY_TOUR:DEMO)[state.demoStep]
   const contents = {
     overview: <Overview {...view} comparison={state.comparison} onInspectBin={inspectBin} onNavigate={navigate} />,
     twin: <CityWorkspace {...view} mode={state.preferences.mode} setMode={state.setMode} filters={state.filters}
       updateFilters={state.updateFilters} selectedBinId={state.selectedBinId} selectBin={state.selectBin}
       selectedTruckId={state.selectedTruckId} selectTruck={state.selectTruck} plan={state.plan ?? state.run.plans.at(-1) ?? null}
       replay={state.replay} startReplay={state.startReplay} updateReplay={state.updateReplay}
-      clearReplay={state.clearReplay} livePlaying={state.playing} liveSpeed={state.preferences.speed} />,
+      tape={state.tape} toggleLive={state.playing?state.pause:state.play} changeSpeed={state.setSpeed}
+      startCityTour={startCityTour} tourStep={cityTour?state.demoStep:null} clearReplay={state.clearReplay} livePlaying={state.playing} liveSpeed={state.preferences.speed} />,
     routes: <Routes {...view} policy={state.previewPolicy} setPolicy={state.setPreviewPolicy}
       plan={state.plan} previewRoutes={state.previewRoutes} selectedTruckId={state.selectedTruckId}
       selectTruck={state.selectTruck} onInspectBin={inspectBin} onOpenMap={() => navigate('twin')}
@@ -172,14 +228,14 @@ function Workspace({ city }: { readonly city: GeographicCity }) {
       livePolicy={state.preferences.livePolicy} policyChanged={state.setLivePolicy}
       playing={state.playing} speed={state.preferences.speed} hasEnded={state.run.snapshot.minute >= state.tape.endMinute}
       togglePlaying={state.playing ? state.pause : state.play} changeSpeed={state.setSpeed} step={state.step}
-      reset={state.demoStep === null ? state.reset : startDemo} startDemo={startDemo}>
+      reset={state.demoStep === null ? state.reset : cityTour ? startCityTour : startDemo} startDemo={startDemo}>
       {state.error && <div className="app-error" role="alert"><CircleAlert size={16} />{state.error}
         <button className="icon-button" aria-label="Dismiss error" onClick={state.clearError}><X size={16} /></button></div>}
       {demo && state.demoStep !== null && <section aria-label="Demo guide" className="demo-guide">
         <strong>Demo guide</strong>
         <span className="demo-step">Step {state.demoStep + 1} of {DEMO.length}</span>
         <p aria-live="polite">{demo.text}</p>
-        <button className="app-button" onClick={() => { if (state.demoStep !== null) advanceDemo(state.demoStep) }}>
+        <button className="app-button" onClick={() => { if (state.demoStep !== null) (cityTour?advanceTour:advanceDemo)(state.demoStep) }}>
           {demo.next}<ArrowRight size={15} aria-hidden="true" />
         </button>
         <button className="icon-button" aria-label="Close demo guide" onClick={() => state.setDemoStep(null)}><X size={16} /></button>

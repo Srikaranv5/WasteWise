@@ -14,13 +14,16 @@ function measure(run) {
   return { result, milliseconds: performance.now() - start }
 }
 
-function rounded(value) { return Math.round(value * 10) / 10 }
+function rounded(value) {
+  return Math.round(value * 10) / 10
+}
 
 async function engineTimings() {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
     const engine = await server.ssrLoadModule('/src/engine/index.ts')
-    const { DEFAULT_SCENARIO, TORONTO_DEMAND, TORONTO_DISPATCH_MINUTE } = await server.ssrLoadModule('/src/domain/config.ts')
+    const { DEFAULT_SCENARIO, TORONTO_DEMAND, TORONTO_DISPATCH_MINUTE } =
+      await server.ssrLoadModule('/src/domain/config.ts')
     const { validateGeographicCity } = await server.ssrLoadModule('/src/engine/world/datasets.ts')
     const { roadGraph } = await server.ssrLoadModule('/src/engine/routing/roads.ts')
     const text = await readFile('src/data/toronto.json', 'utf8')
@@ -28,118 +31,227 @@ async function engineTimings() {
     const city = dataset.result
     const graph = measure(() => roadGraph({ ...city }))
     const firstPath = measure(() => graph.result.path(city.depotNodeId, city.bins[0].nodeId))
-    const config = { ...DEFAULT_SCENARIO, dispatchMinuteOfDay: TORONTO_DISPATCH_MINUTE, demandAssumptions: TORONTO_DEMAND }
+    const config = {
+      ...DEFAULT_SCENARIO,
+      dispatchMinuteOfDay: TORONTO_DISPATCH_MINUTE,
+      demandAssumptions: TORONTO_DEMAND,
+    }
     const run = measure(() => {
       const tape = engine.createDemandTape(city, config)
       return engine.runComparison(city, config, tape)
     })
-    const repeat = Array.from({ length: 7 }, () => measure(() => engine.runComparison(city, config, engine.createDemandTape(city, config))).milliseconds)
-      .sort((a, b) => a - b)
+    const repeat = Array.from(
+      { length: 7 },
+      () => measure(() => engine.runComparison(city, config, engine.createDemandTape(city, config))).milliseconds,
+    ).sort((a, b) => a - b)
     const preview = measure(() => {
       const live = engine.createRun(city, config, 'adaptive')
-      return engine.planRoutes(city, live.snapshot, engine.forecastBins(live.snapshot, city, config), config, 'adaptive')
+      return engine.planRoutes(
+        city,
+        live.snapshot,
+        engine.forecastBins(live.snapshot, city, config),
+        config,
+        'adaptive',
+      )
     })
     const { traditional, adaptive } = run.result
-    return { localDatasetBytes: Buffer.byteLength(text), jsonDecodeValidateAndGraphMs: rounded(dataset.milliseconds),
-      separateGraphSetupMs: rounded(graph.milliseconds), firstDirectedPathMs: rounded(firstPath.milliseconds),
-      coldSevenDayPairIncludingDemandMs: rounded(run.milliseconds), warmSevenDayMedianMs: rounded(repeat[3]),
-      warmRangeMs: [rounded(repeat[0]), rounded(repeat.at(-1))], warmPlanIncludingForecastMs: rounded(preview.milliseconds),
-      results: { traditional, adaptive }, nodeHeapMegabytes: rounded(process.memoryUsage().heapUsed / 1_000_000) }
+    return {
+      localDatasetBytes: Buffer.byteLength(text),
+      jsonDecodeValidateAndGraphMs: rounded(dataset.milliseconds),
+      separateGraphSetupMs: rounded(graph.milliseconds),
+      firstDirectedPathMs: rounded(firstPath.milliseconds),
+      coldSevenDayPairIncludingDemandMs: rounded(run.milliseconds),
+      warmSevenDayMedianMs: rounded(repeat[3]),
+      warmRangeMs: [rounded(repeat[0]), rounded(repeat.at(-1))],
+      warmPlanIncludingForecastMs: rounded(preview.milliseconds),
+      results: { traditional, adaptive },
+      nodeHeapMegabytes: rounded(process.memoryUsage().heapUsed / 1_000_000),
+    }
   } finally {
     await server.close()
   }
 }
 
-async function sampleRender(page, canvas) {
-  await canvas.scrollIntoViewIfNeeded()
-  const area = await canvas.boundingBox()
-  const x = area.x + area.width * .40
-  const y = area.y + area.height * .42
-  const sample = page.evaluate(() => new Promise((resolve) => {
-    const start = performance.now()
-    window.wastewiseBenchmarkDraws = []
-    function paint(now) {
-      if (now - start < 2_500) {
-        requestAnimationFrame(paint)
-        return
-      }
-      const draws = window.wastewiseBenchmarkDraws
-      const slowFrames = draws.filter((draw, index) => index > 0 && draw - draws[index - 1] > 34).length
-      resolve({ framesPerSecond: draws.length * 1_000 / (now - start), slowFrames })
+async function sampleRender(page, canvas, orbit) {
+  // Give the canvas the entire 1080p viewport without counting the surrounding dashboard.
+  const full = await page.addStyleTag({
+    content:
+      '.ww-city .ww-city-map-stage { position:fixed!important; inset:0!important; z-index:9999!important; width:100vw!important; height:100vh!important; }',
+  })
+  try {
+    await page.waitForTimeout(2300)
+    const sample = page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          window.wastewiseBenchmarkDraws = []
+          window.wastewiseCompletedFrames = 0
+          const start = performance.now()
+          function poll(now) {
+            if (now - start < 8000) return requestAnimationFrame(poll)
+            const frames = window.wastewiseBenchmarkDraws
+            const intervals = frames
+              .slice(1)
+              .map((time, i) => time - frames[i])
+              .sort((a, b) => a - b)
+            resolve({
+              completed: window.wastewiseCompletedFrames,
+              frames: frames.length,
+              seconds: (now - start) / 1000,
+              fps: (window.wastewiseCompletedFrames * 1000) / (now - start),
+              p95FrameMs: intervals[Math.floor(intervals.length * 0.95)],
+            })
+          }
+          requestAnimationFrame(poll)
+        }),
+    )
+    if (orbit) {
+      await page.mouse.move(890, 590)
+      await page.mouse.down()
+      await page.mouse.move(1040, 620, { steps: 100 })
+      await page.mouse.move(935, 605, { steps: 100 })
+      await page.mouse.up()
     }
-    requestAnimationFrame(paint)
-  }))
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x + 65, y + 28, { steps: 25 })
-  await page.mouse.move(x - 30, y + 13, { steps: 25 })
-  await page.mouse.up()
-  const result = await sample
-  return { framesPerSecond: rounded(result.framesPerSecond), slowFrames: result.slowFrames }
+    const result = await sample
+    const viewport = await canvas.evaluate((el) => ({
+      width: el.clientWidth,
+      height: el.clientHeight,
+      buffer: [el.width, el.height],
+    }))
+    const active = await page
+      .locator('.ww-living-hud')
+      .evaluate((el) => ({ quality: el.dataset.quality, cars: Number(el.dataset.cars) }))
+    return {
+      ...viewport,
+      ...active,
+      submittedFrames: result.frames,
+      completedFrames: result.completed,
+      seconds: rounded(result.seconds),
+      fps: rounded(result.fps),
+      p95FrameMs: rounded(result.p95FrameMs),
+    }
+  } finally {
+    await full.evaluate((el) => el.remove())
+  }
 }
 
 async function browserTimings() {
-  const server = await preview({ preview: { host: '127.0.0.1', port: 4194, strictPort: true } })
-  const hardware = process.argv.includes('--hardware')
-  const browser = await chromium.launch({
-    ...(hardware && { channel: 'chromium', ignoreDefaultArgs: ['--use-angle=swiftshader'] }),
-    args: ['--enable-precise-memory-info', ...(hardware ? ['--enable-gpu', '--use-angle=metal'] : [])],
-  })
+  const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+  const port = server.httpServer.address().port
+  const hardware = process.argv.includes('--hardware') || process.argv.includes('--require-rtx4070')
+  const args = hardware
+    ? [
+        '--enable-gpu',
+        '--force-device-scale-factor=1',
+        ...(platform() === 'darwin' ? ['--use-angle=metal'] : platform() === 'win32' ? ['--use-angle=d3d11'] : []),
+      ]
+    : []
+  let browser
   try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    browser = await chromium.launch({
+      ...(hardware && { channel: 'chromium', headless: false, ignoreDefaultArgs: ['--use-angle=swiftshader'] }),
+      args,
+    })
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
     await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame.bind(window)
+      let timestamp = 0
+      let renderer,
+        submitted = false,
+        lastSample
+      const fences = []
+      window.requestAnimationFrame = (callback) =>
+        raf((t) => {
+          timestamp = t
+          callback(t)
+          const sample = window.wastewiseBenchmarkDraws
+          if (!renderer || !sample) return
+          if (lastSample !== sample) {
+            for (const fence of fences) renderer.deleteSync(fence)
+            fences.length = 0
+            lastSample = sample
+          }
+          while (fences.length) {
+            const status = renderer.clientWaitSync(fences[0], 0, 0)
+            if (status !== renderer.ALREADY_SIGNALED && status !== renderer.CONDITION_SATISFIED) break
+            renderer.deleteSync(fences.shift())
+            window.wastewiseCompletedFrames++
+          }
+          if (submitted) {
+            const fence = renderer.fenceSync(renderer.SYNC_GPU_COMMANDS_COMPLETE, 0)
+            if (fence) fences.push(fence)
+            renderer.flush()
+            submitted = false
+          }
+        })
       const clear = WebGL2RenderingContext.prototype.clear
       WebGL2RenderingContext.prototype.clear = function (mask) {
-        const draws = window.wastewiseBenchmarkDraws
-        if (draws && mask & this.COLOR_BUFFER_BIT) {
-          const now = performance.now()
-          if (!draws.length || now - draws.at(-1) > 4) draws.push(now)
+        const samples = window.wastewiseBenchmarkDraws
+        if (samples && mask & this.COLOR_BUFFER_BIT && timestamp > 0 && samples.at(-1) !== timestamp) {
+          samples.push(timestamp)
+          const context = this.canvas.getContext('webgl2')
+          if (renderer !== context) {
+            for (const fence of fences) renderer?.deleteSync(fence)
+            fences.length = 0
+            renderer = context
+          }
+          submitted = true
         }
         return Reflect.apply(clear, this, [mask])
       }
     })
     const errors = []
-    page.on('pageerror', (error) => errors.push(error.message))
-    const start = performance.now()
-    await page.goto('http://127.0.0.1:4194/')
-    await page.getByText('Real-world geography · Simulated waste operations').waitFor()
-    const firstReadyMs = rounded(performance.now() - start)
-    await page.getByRole('link', { name: 'Digital Twin' }).click()
-    const view = page.getByLabel('3D city canvas')
-    const canvas = view.locator('canvas')
-    await canvas.waitFor({ timeout: 15_000 })
-    await page.getByRole('button', { name: /Inspect LR-/ }).first().click()
-    if (process.env.WASTEWISE_BENCH_SCREENSHOTS) {
-      await page.screenshot({ path: process.env.WASTEWISE_BENCH_SCREENSHOTS + '/toronto-3d.png' })
-    }
-    await page.getByRole('button', { name: 'Play simulation', exact: true }).click()
-    const normal = await sampleRender(page, canvas)
-    await page.getByText('Map layers and display').click()
-    await page.getByRole('checkbox', { name: 'Low graphics quality' }).check()
-    const low = await sampleRender(page, canvas)
-    await page.getByRole('button', { name: 'Pause simulation', exact: true }).click()
-    const webgl = await canvas.evaluate((element) => {
-      const gl = element.getContext('webgl2')
-      const info = gl?.getExtension('WEBGL_debug_renderer_info')
-      return { renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER),
-        usedHeapMegabytes: performance.memory?.usedJSHeapSize / 1_000_000 }
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
     })
-    await page.getByRole('button', { name: '2D Map', exact: true }).click()
-    if (process.env.WASTEWISE_BENCH_SCREENSHOTS) {
-      await page.screenshot({ path: process.env.WASTEWISE_BENCH_SCREENSHOTS + '/toronto-2d.png' })
+    await page.goto('http://127.0.0.1:' + port + '/#twin')
+    const canvas = page.getByLabel('3D city canvas').locator('canvas')
+    await canvas.waitFor()
+    const renderer = await canvas.evaluate((el) => {
+      const gl = el.getContext('webgl2'),
+        info = gl.getExtension('WEBGL_debug_renderer_info')
+      return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+    })
+    if (process.argv.includes('--require-rtx4070') && !/NVIDIA.*RTX\s*4070.*Laptop/i.test(renderer)) {
+      throw new Error('RTX 4070 Laptop verification failed. Browser reports ' + renderer)
     }
-    await page.getByRole('link', { name: 'Strategy Comparison' }).click()
-    const runStart = performance.now()
-    await page.getByRole('button', { name: 'Run comparison' }).click()
-    await page.getByRole('rowheader', { name: 'Missed service requirements' }).waitFor()
-    return { firstReadyMs, userVisibleComparisonMs: rounded(performance.now() - runStart), normal, low, ...webgl, errors }
+    const samples = []
+    for (const preset of ['Performance', 'Balanced', 'Ultra']) {
+      await page.getByLabel('Graphics preset').selectOption(preset)
+      await page.getByRole('button', { name: 'Living Toronto tour' }).click()
+      samples.push({ preset, scene: 'overview orbit', ...(await sampleRender(page, canvas, true)) })
+      await page.getByLabel('City camera', { exact: true }).selectOption('street')
+      samples.push({ preset, scene: 'street', ...(await sampleRender(page, canvas, false)) })
+    }
+    await page.getByText('Map layers and display').click()
+    await page.getByLabel('Traffic density').press('End')
+    samples.push({
+      preset: 'Ultra',
+      scene: 'street at maximum density',
+      ...(await sampleRender(page, canvas, false)),
+    })
+    const guide = page.getByRole('region', { name: 'Demo guide' })
+    for (const label of [
+      'Inspect a street bin',
+      'Plan the collection',
+      'Follow a scheduled truck',
+      'Watch collection',
+    ])
+      await guide.getByRole('button', { name: label }).click()
+    await page.getByLabel('Graphics preset').selectOption('Ultra')
+    samples.push({ preset: 'Ultra', scene: 'recorded truck follow', ...(await sampleRender(page, canvas, false)) })
+    return { renderer, headed: hardware, browserVersion: browser.version(), samples, errors }
   } finally {
-    await browser.close()
+    await browser?.close()
     await server.close()
   }
 }
 
-const output = { node: process.version, os: `${platform()} ${arch()}`, processor: cpus()[0]?.model,
-  engine: await engineTimings() }
+const output = {
+  node: process.version,
+  os: `${platform()} ${arch()}`,
+  processor: cpus()[0]?.model,
+  engine: await engineTimings(),
+}
 if (process.argv.includes('--browser')) output.browser = await browserTimings()
 log(JSON.stringify(output, null, 2))

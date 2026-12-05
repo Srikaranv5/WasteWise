@@ -21,5 +21,13 @@
 - The City publishes frequency in days serviced per week. The model places those days on a weekly calendar, uses a configurable modeled time, and uses a five-day fallback for two unmatched bins. Actual routes, dispatch times, additional within-day service, and operating schedules are outside this dataset.
 - The site models Commissioners Transfer Station as a public-road start/end point. It does not model the on-site yard, unloading, or actual dispatch of City trucks.
 - The bundled residential data covers three intersecting 2026 daytime calendars. It is contextual. The public litter baseline and optimizer do not run residential collection.
-- Building outlines are roof parts and can overlap. Selection favors larger polygons to keep rendering responsive. Heights are LiDAR-derived or deterministic estimates. Tree placement is omitted from Toronto.
+- Building outlines are roof parts and can overlap. Selection favors larger polygons to keep rendering responsive. Heights are LiDAR-derived or deterministic estimates. Tree placement, façade details, street widths, sidewalk edges and furniture shapes are illustrative. Road access and the surveyed receptacle point can differ, so a generic housing can appear on an inferred curb or pavement.
 - The pilot has no sensor feed. Capacity, demand, fill, staffing, fuel, cost, emissions, and reported policy differences are modeled. Live hardware rehearsal and a full screen-reader audit remain separate from the automated checks.
+
+## Graphics and hardware
+
+- The scene models traffic arrivals, signals and car following for presentation. It omits intersection conflict resolution for all turning movements, pedestrian right-of-way, collision physics and validated traffic counts.
+- The imported WR codes describe municipal assets without establishing a surveyed 3D housing or collection mechanism. Generic single- and dual-opening housings make the points inspectable. The pilot supplies no verified wheeled residential carts.
+- The recorded-event inspector shows the last few collections and the latest recorded overflow. A paused replay can be scrubbed in either direction. Pausing the live simulation or replay freezes the city animation.
+- Browser power preference is a request. Adapter selection belongs to the browser and operating system. A software WebGL renderer starts at Performance. WebGL loss falls back to the local Toronto 2D map. The former Harbor City environment was removed in the Toronto-only release.
+- The 1080p target applies to the presentation GPU. The milestone tracker distinguishes measured Mac performance and outstanding Windows/RTX sign-off. The browser does not expose a reliable dedicated-VRAM capacity measurement.

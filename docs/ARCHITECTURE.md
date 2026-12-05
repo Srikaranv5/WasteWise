@@ -30,3 +30,9 @@ The application runs on one versioned geographic dataset. At startup the Toronto
 The development pipeline pins source extracts, projects geometry, builds and validates the directed road graph, and writes a compact data asset. The browser does not contact dataset providers. The pure engine schedules collection using a calendar provider and caches Dijkstra searches by city. Heap-based search and directed 2-opt work with both street networks. Maps, route details, and recorded animation use the same road polylines.
 
 Toronto uses Canvas-backed Leaflet vectors and tiled, merged Three.js building meshes. Three.js draws road surfaces on the same polyline centreline and retains the 2D fallback. The Three.js chunk loads lazily. Camera mode, graphics quality, and data layers can be set independently of simulated operations.
+
+## Living Toronto renderer
+
+The Three.js scene groups static buildings and street geometry, and batches cars, signals and receptacles into instanced meshes. Rendering uses metre-scale assets, camera-distance detail and bounded directional shadow updates. Presets trade render resolution, effects and traffic density. Ultra adds depth-based contact occlusion and bloom in a single compositing pass.
+
+The civilian subsystem caches closed routes on the same directed road graph. Renderer-owned state advances on frame time and uses the run configuration identity for resets. Waste-truck animation still reads the engine timeline, and recorded bin history is derived by the presentation layer from committed run data.

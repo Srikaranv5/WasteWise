@@ -43,6 +43,8 @@ test('moves the 2D replay truck when the paused replay is scrubbed', async ({ pa
 })
 
 test('redraws the 3D replay truck when the paused replay is scrubbed', async ({ page }) => {
+  // This test renders 26 hourly steps and reads canvas pixels through software WebGL.
+  test.setTimeout(60_000)
   await page.goto('/#twin')
   const supportsWebGL = await page.evaluate(() => {
     const context = document.createElement('canvas').getContext('webgl2')

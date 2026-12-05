@@ -6,6 +6,8 @@ const preview = `npm run preview -- --host 127.0.0.1 --port ${port} --strictPort
 
 export default defineConfig({
   testDir: './tests/e2e',
+  // Software WebGL tests share the rasterizer across browser processes.
+  workers: 1,
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {

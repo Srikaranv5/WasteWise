@@ -40,3 +40,7 @@ The M19 specification authorizes these additive contracts. Integration owns `dom
 - The planner records required and unassigned urgent bin IDs for scheduled profiles. The simulation records missed service at the dispatch deadline after applying due arrivals and service tasks. Comparison metrics expose the counts for scheduled profiles. Existing metrics and ledger balance retain their meaning.
 - Geographic travel rounds once per stop-to-stop leg. Intermediate travel segments can end at fractional elapsed minutes and carry directed road geometry. Arrival, service, and completion remain ordered and reproducible. Cities without geographic metadata keep per-edge whole-minute timing.
 - Toronto demand assumptions configure simulated starting fill, rate, hourly variation, and weekends. State applies a modeled bin capacity to the active city before creating either run. Both views and policies read that same modeled capacity and geometry.
+
+## Living Toronto presentation contract
+
+The Digital Twin receives the active read-only demand tape and existing live-clock and tour actions through the Digital Twin’s local view props. Route preview, traffic and replay have no write access to the operational ledger. Civilian resets follow the identity of the active run configuration. All graphics controls and high-frequency vehicle poses are renderer-local. Both map views still share the selected bin and truck IDs. The engine, geographic dataset, persisted preference schema and exported metrics retain their previous interfaces.

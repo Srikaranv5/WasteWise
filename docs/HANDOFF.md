@@ -6,6 +6,8 @@ Read in this order: this file → [AGENTS.md](../AGENTS.md) → [PROGRESS.md](PR
 
 ## State
 
+- The Living Toronto update adds richer offline 3D rendering, civilian traffic and a guided collection tour. See the latest [milestone evidence](PROGRESS.md#m20--living-toronto-graphics-update) for current test and hardware results.
+
 - M00–M18 built the 1.0.0 simulator. M19 added the Toronto public litter pilot in Riverside–Leslieville. M20 removed the fictional Harbor City, so Toronto is the only map. See the [tracker](PROGRESS.md#m20--toronto-only-application) for verified status.
 - The app is feature complete for the demo: Overview, Digital Twin (2D and 3D), Route Optimizer, Strategy Comparison with CSV export, Settings and Methodology, and a six-step demo mode.
 - Verification recorded on 2026-12-05 after M20:

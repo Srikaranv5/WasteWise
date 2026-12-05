@@ -60,7 +60,7 @@ test('repeats the living tour offline and shows a real drop in recorded bin fill
   await page.getByRole('button', { name: 'Living Toronto tour' }).click()
   await expect(page.getByLabel('City activity')).toContainText('Running')
   const guide = page.getByRole('region', { name: 'Demo guide' })
-  for (const title of ['Inspect a street bin', 'Plan the collection', 'Follow a scheduled truck'])
+  for (const title of ['Inspect a street bin', 'Plan the collection', 'Follow a recorded truck'])
     await guide.getByRole('button', { name: title }).click()
   await expect(page.getByLabel('City camera', { exact: true })).toHaveValue('follow')
   const fill = page.getByRole('progressbar', { name: 'Current fill' })

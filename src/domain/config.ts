@@ -23,6 +23,10 @@ export const CATEGORY_LABELS: Record<WasteCategory, string> = {
 }
 export const TRUCK_COLORS = ['#4eddb3', '#60a5fa', '#fbbf68'] as const
 export const TRUCK_IDS = ['TRK-01', 'TRK-02', 'TRK-03'] as const
+/** The reserve truck that runs the daily response window for public litter. */
+export const RESPONSE_TRUCK_ID = TRUCK_IDS[2]
+/** Toronto local time of the daily response window (10:00), between scheduled shifts. */
+export const RESPONSE_MINUTE_OF_DAY = 600
 
 export function fleet(assumptions: OperatingAssumptions): readonly TruckSpec[] {
   return TRUCK_IDS.map((id) => ({

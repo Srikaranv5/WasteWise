@@ -64,16 +64,16 @@ These are simulated results for the bundled geography, seed 71037, and standard 
 
 | Metric | Fixed schedule | Adaptive |
 | --- | ---: | ---: |
-| Distance travelled | 132.49 km | 138.43 km |
-| Estimated fuel | 55.64 L | 58.14 L |
-| Estimated tailpipe CO₂ | 149.13 kg | 155.82 kg |
-| Estimated operating cost | CAD 1,950.62 | CAD 2,014.07 |
-| Waste collected | 52,162.23 L | 53,803.24 L |
-| Overflow | 2,998.56 L | 1,527.16 L |
-| Overflow-bin-hours | 918 | 457 |
+| Distance travelled | 132.49 km | 146.11 km |
+| Estimated fuel | 55.64 L | 61.37 L |
+| Estimated tailpipe CO₂ | 149.13 kg | 164.46 kg |
+| Estimated operating cost | CAD 1,950.62 | CAD 2,121.36 |
+| Waste collected | 52,162.23 L | 55,021.80 L |
+| Overflow | 2,998.56 L | 312.23 L |
+| Overflow-bin-hours | 918 | 116 |
 | Missed service requirements | 0 | 0 |
-| Collection stops | 618 | 648 |
-| Remaining stored waste | 926.78 L | 757.16 L |
+| Collection stops | 618 | 683 |
+| Remaining stored waste | 926.78 L | 753.53 L |
 | Urgent bins unassigned at dispatch | 31 | 0 |
 
 See [verification and performance](PROGRESS.md#final-verification-and-performance) for the checks, machine, and measured timings.

@@ -10,4 +10,4 @@ Build an offline browser simulation for municipal waste collection and give judg
 6. Add a real Toronto pilot dataset, keeping operations simulated (M19).
 7. Make Toronto the only map and remove the fictional Harbor City (M20).
 
-Status (2026-12-05): steps 1–5 are complete in release 1.0.0. Step 6 (M19) adds the Riverside–Leslieville public litter pilot. See the tracker for verification and release status. See the [handoff](docs/HANDOFF.md), [milestone status](docs/PROGRESS.md), and [ownership rules](AGENTS.md).
+Status (2026-12-05): steps 1–5 are complete in release 1.0.0. Step 6 (M19) adds the Riverside–Leslieville public litter pilot. See the tracker for verification and release status. See the [handoff](docs/HANDOFF.md) and [milestone status](docs/PROGRESS.md).

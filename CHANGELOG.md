@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- TRK-03 is now a reserve truck. At 10:00 each day the adaptive policy sends it to bins forecast to overflow before the 20:00 shift, and only if any are at risk. Seven-day overflow falls 90% (was 49%) for 8.8% more cost.
+
+### Added
+- `scripts/report.py` turns the Insights CSV into a plain-English council summary. Standard library only.
+- README screenshots in `docs/screenshots/`.
+
+### Changed
+- The README now leads with the problem, simulated Toronto results, sustainability, innovation and viability, and uses the navigation names City, Fleet & Routes and Insights.
+- Since 1.1.0: the Living Toronto 3D scene with simulated traffic and a guided tour, and the product experience overhaul (collapsible shell, city-first opening, reworked bin inspector, Fleet & Routes and Insights). See the milestone tracker.
+
 ## 1.1.0 · 2026-12-05
 
 Toronto is now the only map (M20). All results are simulated.

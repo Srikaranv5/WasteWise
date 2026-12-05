@@ -10,7 +10,7 @@ import { planRoutes } from '../routing/optimization'
 import { roadGraph } from '../routing/roads'
 import { announcedMultiplier, configuredRate } from '../world/demand'
 import { createRandom } from '../world/random'
-import { nextCollectionWindow } from './calendar'
+import { nextDispatchWindow } from './calendar'
 import { buildTimeline, compareTasks, routeTasks, type RouteTask } from './timeline'
 
 type MutableTotals = { -readonly [Key in keyof RunTotals]: RunTotals[Key] }
@@ -188,7 +188,7 @@ export function advanceRun(run: SimulationRun, targetMinute: number, demandTape:
     }
   }
   let demandMinute = (Math.floor(currentMinute / 60) + 1) * 60
-  let window = nextCollectionWindow(city, config, currentMinute === 0 && draft.plans.length === 0 ? -1 : currentMinute)
+  let window = nextDispatchWindow(city, config, currentMinute === 0 && draft.plans.length === 0 ? -1 : currentMinute)
   const deadline = (dispatch: number) => dispatch + config.assumptions.maxRouteMinutes
   const requirements = draft.plans.filter((plan) => plan.requiredBinIds?.length && deadline(plan.dispatchMinute) > currentMinute)
   let nextDeadline = 0
@@ -225,6 +225,12 @@ export function advanceRun(run: SimulationRun, targetMinute: number, demandTape:
     if (window && minute === dispatchMinute && minute < demandEndMinute) {
       const snapshot = asSnapshot(draft, minute)
       const plan = planRoutes(city, snapshot, forecastBins(snapshot, city, config), config, policy, window)
+      // A response window with nothing at risk sends no truck and leaves no record.
+      if (plan.kind === 'response' && plan.routes.length === 0) {
+        window = nextDispatchWindow(city, config, dispatchMinute)
+        if (hourlyObservation) draft.series.push(seriesPoint({ city, config, snapshot: asSnapshot(draft, minute) }))
+        continue
+      }
       draft.plans.push(plan)
       if (plan.requiredBinIds?.length) requirements.push(plan)
       if (plan.unassignedUrgentBinIds) {
@@ -246,7 +252,7 @@ export function advanceRun(run: SimulationRun, targetMinute: number, demandTape:
       nextTask = 0
       // Custom cities can place service at the depot with no travel after dispatch.
       processTasks(minute)
-      window = nextCollectionWindow(city, config, dispatchMinute)
+      window = nextDispatchWindow(city, config, dispatchMinute)
     }
     if (hourlyObservation) draft.series.push(seriesPoint({ city, config, snapshot: asSnapshot(draft, minute) }))
   }

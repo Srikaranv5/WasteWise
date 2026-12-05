@@ -2,7 +2,7 @@
 
 This is the starting point for the next developer. Use the tracker for current milestone state and this handoff for verification and invariants.
 
-Read in this order: this file → [AGENTS.md](../AGENTS.md) → [PROGRESS.md](PROGRESS.md) → [CONTRACTS.md](CONTRACTS.md) → [ARCHITECTURE.md](ARCHITECTURE.md). [HANDOFF_M00.md](HANDOFF_M00.md) is the original kickoff note and is kept for history only.
+Read in this order: this file → [PROGRESS.md](PROGRESS.md) → [CONTRACTS.md](CONTRACTS.md) → [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## State
 
@@ -49,7 +49,7 @@ On Windows, `run.bat` (dev) and `run.bat preview` (production build) do the same
 | Views | `src/features/*` | overview, city2d (Leaflet and the shared map presentation), city3d (Three.js), routes, comparison, settings. |
 | Tests | `src/**/*.test.ts(x)`, `tests/e2e/*.spec.ts` | Vitest with jsdom for components. Playwright for browser flows. Unit tests load Toronto through `src/test-fixtures/toronto.ts`. |
 
-Ownership areas (Integration, Engine, Maps, Analytics) are listed in `AGENTS.md`. One developer may work across them, but contract changes still need to be recorded in CONTRACTS.md and PROGRESS.md.
+Ownership areas: Integration owns root configuration, domain, shell, state, docs and browser tests; Engine owns `src/engine/` and its tests; Maps owns `src/features/city2d/` and `src/features/city3d/`; Analytics owns the other feature folders. One developer may work across them, but contract changes still need to be recorded in CONTRACTS.md and PROGRESS.md.
 
 ## Invariants that are easy to break
 

@@ -55,9 +55,15 @@ function assign(choice: Insertion, bin: BinSpec): void {
 
 const urgency: Record<Forecast['priority'], number> = { critical: 0, high: 1, watch: 2, normal: 3 }
 
-function adaptiveOrder(bins: readonly BinSpec[], required: ReadonlySet<string>, forecasts: Readonly<Record<string, Forecast>>, snapshot: SimulationSnapshot): BinSpec[] {
+function adaptiveOrder(
+  bins: readonly BinSpec[],
+  required: ReadonlySet<string>,
+  forecasts: Readonly<Record<string, Forecast>>,
+  snapshot: SimulationSnapshot,
+  wanted: (bin: BinSpec) => boolean = (bin) => required.has(bin.id) || Boolean(forecasts[bin.id]?.eligible),
+): BinSpec[] {
   const priority = (bin: BinSpec) => forecasts[bin.id]?.priority ?? 'normal'
-  return bins.filter((bin) => required.has(bin.id) || forecasts[bin.id]?.eligible).sort((first, second) => {
+  return bins.filter(wanted).sort((first, second) => {
     const a = forecasts[first.id]
     const b = forecasts[second.id]
     return Number(required.has(second.id)) - Number(required.has(first.id))
@@ -218,15 +224,26 @@ export function planRoutes(
   const graph = roadGraph(city)
   const depot = city.depotNodeId
   const leg = routeLeg(graph, config.assumptions.truckSpeedKmh)
+  const response = window?.response
   const assignments: Assignment[] = fleet(config.assumptions)
-    .filter(({ id }) => !snapshot.trucks[id] || snapshot.trucks[id].status === 'idle')
-    .map((truck) => ({ truck, bins: [], reservedL: 0, minutes: 0 }))
+    .filter(({ id }) => (!response || id === response.truckId) && (!snapshot.trucks[id] || snapshot.trucks[id].status === 'idle'))
+    .map((truck) => ({
+      // A response run must be back at the depot before the next scheduled shift.
+      truck: response ? { ...truck, maxRouteMinutes: Math.min(truck.maxRouteMinutes, response.untilMinute - snapshot.minute) } : truck,
+      bins: [], reservedL: 0, minutes: 0,
+    }))
   const schedule = config.collectionSchedule ?? city.metadata?.collection
   const required = new Set(window?.requiredBinIds)
   const available = schedule ? city.bins.filter((bin) => bin.metadata?.serviceProfile === schedule.serviceProfile
     && (schedule.serviceProfile === 'public-litter' || required.has(bin.id))) : city.bins
   const reachable = available.filter((bin) => graph.supportsDepotRoundTrip(bin.nodeId))
-  const order = policy === 'adaptive' ? adaptiveOrder(available, required, forecasts, snapshot)
+  // Response runs serve only bins forecast to overflow before the next scheduled shift. A fixed schedule has none due.
+  const atRisk = (bin: BinSpec) => {
+    const hours = forecasts[bin.id]?.etaFullHours
+    return response !== undefined && hours !== null && hours !== undefined && hours * 60 <= response.untilMinute - snapshot.minute
+  }
+  const order = response ? (policy === 'adaptive' ? adaptiveOrder(available, required, forecasts, snapshot, atRisk) : [])
+    : policy === 'adaptive' ? adaptiveOrder(available, required, forecasts, snapshot)
     : schedule ? networkSweep(reachable.filter((bin) => required.has(bin.id)), depot, leg)
     : traditionalOrder(city, snapshot, config)
   const unassignedBinIds: string[] = []
@@ -273,11 +290,13 @@ export function planRoutes(
   const routes = assignments.filter((assignment) => assignment.bins.length > 0)
     .map((assignment) => materializeRoute(assignment, depot, leg, forecasts, snapshot, policy, !graph.symmetric))
   const assigned = new Set(routes.flatMap((route) => route.stops.map(({ binId }) => binId)))
-  const unassignedUrgentBinIds = available.filter((bin) => forecasts[bin.id]?.eligible && !assigned.has(bin.id))
-    .map(({ id }) => id)
+  // Urgency is counted at scheduled dispatches only, so a response run never adds to it.
+  const unassignedUrgentBinIds = response ? []
+    : available.filter((bin) => forecasts[bin.id]?.eligible && !assigned.has(bin.id)).map(({ id }) => id)
   const plan = {
     id: `${policy}-${snapshot.minute}`, policy, dispatchMinute: snapshot.minute, routes, unassignedBinIds, unassignedReasons,
     ...(schedule && { requiredBinIds: [...required], unassignedUrgentBinIds }),
+    ...(response && { kind: 'response' as const }),
   }
   const issues = validateRoutePlan(city, config, plan)
   if (issues.length > 0) throw new Error(`Invalid plan. ${issues.join(' ')}`)

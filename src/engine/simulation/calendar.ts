@@ -1,4 +1,4 @@
-import { DAY_MINUTES } from '../../domain/config'
+import { DAY_MINUTES, RESPONSE_MINUTE_OF_DAY, RESPONSE_TRUCK_ID } from '../../domain/config'
 import type { CollectionSchedule } from '../../domain/datasets'
 import type { City, ScenarioConfig } from '../../domain/model'
 
@@ -42,10 +42,13 @@ export function torontoClock(startDate: string, minute: number) {
 export interface CollectionWindow {
   readonly minute: number
   readonly requiredBinIds?: readonly string[]
+  /** A daytime response window: only this truck goes, nothing is required, and it must be back before untilMinute. */
+  readonly response?: { readonly truckId: string; readonly untilMinute: number }
 }
 
 interface CollectionWindows {
   readonly windows: readonly CollectionWindow[]
+  readonly responses: readonly CollectionWindow[]
   readonly byBin: ReadonlyMap<string, readonly number[]>
 }
 
@@ -106,7 +109,17 @@ function buildWindows(city: City, config: ScenarioConfig, schedule: CollectionSc
       byBin.set(id, minutes)
     }
   }
-  return { windows: ordered, byBin }
+  // Public litter gets one daytime response window between consecutive scheduled shifts.
+  const responses: CollectionWindow[] = []
+  if (schedule.serviceProfile === 'public-litter') {
+    for (let day = 0; day <= config.durationDays + 8; day += 1) {
+      const minute = (torontoInstant(dateString(start + day * DAY_MINUTES * minuteMs), RESPONSE_MINUTE_OF_DAY) - zero) / minuteMs
+      const next = ordered.find((window) => window.minute > minute)
+      if (!next || windows.has(minute)) continue
+      responses.push({ minute, requiredBinIds: [], response: { truckId: RESPONSE_TRUCK_ID, untilMinute: next.minute } })
+    }
+  }
+  return { windows: ordered, responses, byBin }
 }
 
 function modeledWindows(city: City, config: ScenarioConfig): CollectionWindows | undefined {
@@ -131,6 +144,13 @@ export function nextCollectionWindow(city: City, config: ScenarioConfig, after: 
   const { dispatchMinuteOfDay } = config
   const minute = Math.max(0, Math.floor((after - dispatchMinuteOfDay) / DAY_MINUTES) + 1) * DAY_MINUTES + dispatchMinuteOfDay
   return { minute }
+}
+
+/** The next dispatch of any kind: a scheduled collection window or a daytime response window. */
+export function nextDispatchWindow(city: City, config: ScenarioConfig, after: number): CollectionWindow | undefined {
+  const scheduled = nextCollectionWindow(city, config, after)
+  const response = modeledWindows(city, config)?.responses.find(({ minute }) => minute > after)
+  return response && (!scheduled || response.minute < scheduled.minute) ? response : scheduled
 }
 
 export function minutesUntilCollection(city: City, config: ScenarioConfig, minute: number, binId: string): number | null {

@@ -39,7 +39,7 @@ const DEMO = [
 const CITY_TOUR = [
   {text:'Explore the morning traffic on Toronto streets.',next:'Inspect a street bin'},
   {text:'Read this bin’s simulated fill, remaining capacity and forecast.',next:'Plan the collection'},
-  {text:'Review the adaptive fleet assignments.',next:'Follow a scheduled truck'},
+  {text:'Review the adaptive fleet assignments.',next:'Follow a recorded truck'},
   {text:'This recorded truck is approaching its first collection. Watch its street receptacle.',next:'Watch collection'},
   {text:'The recorded pickup updates the bin’s fill. Scrub the replay to inspect the stop.',next:'Compare outcomes'},
   {text:'Compare both policies using identical demand.',next:'Finish tour'},

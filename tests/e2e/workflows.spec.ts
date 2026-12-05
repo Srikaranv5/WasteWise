@@ -79,6 +79,18 @@ test('walks a route preview into the map and replays a completed shift', async (
   await page.getByRole('button', { name: 'Pause simulation' }).click()
 })
 
+test('sends the reserve truck on a daytime response run under the adaptive policy', async ({ page }) => {
+  await page.goto('/#twin')
+  await expect(page.getByRole('heading', { name: 'Digital Twin' })).toBeVisible()
+  // TRK-03 leaves at 10:00 for bins forecast to overflow before the 20:00 shift.
+  await stepHours(page, 11)
+  await expect(clock(page, '2026-11-30', '11:00')).toBeVisible()
+  await nav(page, 'Route Optimizer').click()
+  await expect(page.getByRole('heading', { name: 'Response run' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^TRK-03/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^TRK-01/ })).toContainText('Not on this run')
+})
+
 test('runs live play at the highest speed and pauses cleanly', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))

@@ -176,11 +176,11 @@ export default function Settings({ assumptions, updateAssumptions, error, city, 
         </details>
         <details>
           <summary>Collection planning</summary>
-          <p>The fixed schedule follows a geographic collection order and rotates coverage when needed. WasteWise ranks eligible bins by urgency, checks feasible truck assignments using shortest road paths, and improves the stop order with bounded 2-opt. Each dispatch reserves full bin capacity and ends at the depot within the shift limit.</p>
+          <p>The fixed schedule follows a geographic collection order and rotates coverage when needed. WasteWise ranks eligible bins by urgency, checks feasible truck assignments using shortest road paths, and improves the stop order with bounded 2-opt. Each dispatch reserves full bin capacity and ends at the depot within the shift limit. At 10:00 each day, WasteWise can also send the reserve truck, TRK-03, on a response run to bins forecast to overflow before the evening shift. It goes only when at least one bin is at risk. The fixed schedule has nothing due at that time, so its reserve truck stays at the depot.</p>
         </details>
         <details>
           <summary>Fair comparisons</summary>
-          <p>Traditional and adaptive runs share city geometry, bin starting levels, fleet assumptions, dispatch windows, and the same demand tape. Each run records its own pickups, overflow, distance, and working time. Comparison results show both efficiency and service quality.</p>
+          <p>Traditional and adaptive runs share city geometry, bin starting levels, the same three trucks, fleet assumptions, dispatch windows, and the same demand tape. Each run records its own pickups, overflow, distance, and working time. Comparison results show both efficiency and service quality.</p>
         </details>
         <details open>
           <summary>Model scope</summary>

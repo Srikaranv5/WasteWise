@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DAY_MINUTES, DEFAULT_SCENARIO, TORONTO_DEMAND, TORONTO_DISPATCH_MINUTE } from '../../domain/config'
+import {
+  DAY_MINUTES, DEFAULT_SCENARIO, RESPONSE_MINUTE_OF_DAY, RESPONSE_TRUCK_ID, TORONTO_DEMAND, TORONTO_DISPATCH_MINUTE,
+} from '../../domain/config'
 import type { City, Forecast, ScenarioConfig } from '../../domain/model'
 import { advanceRun, createDemandTape, createRun, forecastBins, planRoutes, runComparison } from '..'
 import { roadGraph } from '../routing/roads'
 import { improveOrder, validateRoutePlan } from '../routing/optimization'
-import { comparisonEndMinute, nextCollectionWindow, torontoInstant } from '../simulation/calendar'
+import { comparisonEndMinute, nextCollectionWindow, nextDispatchWindow, torontoInstant } from '../simulation/calendar'
 import { roadPoints, truckPosition } from '../../features/city2d/mapPresentation'
 import { validateGeographicCity } from './datasets'
 
@@ -119,6 +121,39 @@ describe('Toronto collection schedules and accounting', () => {
     const fortnight = runComparison(city, twoWeeks, createDemandTape(city, twoWeeks))
     expect(fortnight.durationMinutes).toBeGreaterThanOrEqual(14 * DAY_MINUTES)
     expect(fortnight.adaptive.generatedL).toBe(fortnight.traditional.generatedL)
+  })
+
+  it('sends only the reserve truck on a daytime response run, to bins forecast to overflow before the next shift', () => {
+    const tape = createDemandTape(city, config)
+    const shift = nextCollectionWindow(city, config, -1)!
+    const window = nextDispatchWindow(city, config, -1)!
+    expect(window).toEqual({ minute: RESPONSE_MINUTE_OF_DAY, requiredBinIds: [], response: { truckId: RESPONSE_TRUCK_ID, untilMinute: shift.minute } })
+    expect(nextDispatchWindow(city, config, window.minute)).toEqual(shift)
+
+    const start = createRun(city, config, 'adaptive')
+    expect(planRoutes(city, start.snapshot, forecastBins(start.snapshot, city, config), config, 'adaptive').kind).toBeUndefined()
+    const before = advanceRun(start, window.minute - 1, tape)
+    const snapshot = { ...before.snapshot, minute: window.minute }
+    const forecasts = forecastBins(snapshot, city, config)
+    const plan = planRoutes(city, snapshot, forecasts, config, 'adaptive', window)
+    expect(plan.kind).toBe('response')
+    expect(plan.routes.map(({ truckId }) => truckId)).toEqual([RESPONSE_TRUCK_ID])
+    expect(plan.unassignedUrgentBinIds).toEqual([])
+    expect(plan.routes[0].stops.length).toBeGreaterThan(0)
+    for (const { binId } of plan.routes[0].stops) {
+      expect(forecasts[binId].etaFullHours! * 60).toBeLessThanOrEqual(shift.minute - window.minute)
+    }
+    expect(plan.dispatchMinute + plan.routes[0].durationMinutes).toBeLessThanOrEqual(shift.minute)
+    expect(planRoutes(city, snapshot, forecasts, config, 'traditional', window).routes).toEqual([])
+
+    const adaptive = advanceRun(createRun(city, config, 'adaptive'), shift.minute - 1, tape)
+    expect(adaptive.plans.map(({ kind, routes }) => [kind, routes.map(({ truckId }) => truckId)])).toEqual([['response', [RESPONSE_TRUCK_ID]]])
+    expect(adaptive.snapshot.totals.unassignedUrgent).toBe(0)
+    expect(adaptive.snapshot.trucks[RESPONSE_TRUCK_ID].status).toBe('idle')
+    expectMassBalance(adaptive)
+    const traditional = advanceRun(createRun(city, config, 'traditional'), shift.minute - 1, tape)
+    expect(traditional.plans).toEqual([])
+    expect(traditional.events.some(({ type }) => type === 'dispatch')).toBe(false)
   })
 
   it('records required stops missed at the modeled deadline without losing mass or exposing future demand', () => {

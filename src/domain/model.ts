@@ -117,6 +117,8 @@ export interface RoutePlan {
   readonly unassignedReasons: Readonly<Record<string, string>>
   readonly requiredBinIds?: readonly string[]
   readonly unassignedUrgentBinIds?: readonly string[]
+  /** Set on a daytime response run, which serves only bins forecast to overflow before the next scheduled shift. */
+  readonly kind?: 'response'
 }
 export interface PlaybackSegment {
   readonly type: 'travel' | 'service'

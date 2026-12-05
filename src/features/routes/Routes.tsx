@@ -1,5 +1,5 @@
 import { ArrowRight, Clock3, Map, Play, Route as RouteIcon, Truck, Waypoints } from 'lucide-react'
-import { fleet, TRUCK_COLORS, TRUCK_IDS } from '../../domain/config'
+import { fleet, RESPONSE_TRUCK_ID, TRUCK_COLORS, TRUCK_IDS } from '../../domain/config'
 import type { RoutesProps } from '../../domain/views'
 import CityPreview from '../overview/CityPreview'
 import {
@@ -23,6 +23,9 @@ export default function Routes({
   const history = run.timelines.filter((timeline) => completed.has(timeline.id)).slice().reverse()
   const previewDistance = plan?.routes.reduce((total, route) => total + route.distanceKm, 0) ?? 0
   const previewStops = plan?.routes.reduce((total, route) => total + route.stops.length, 0) ?? 0
+  const responseRun = plan?.kind === 'response'
+  const idleLabel = (truckId: string) => responseRun ? 'Not on this run'
+    : truckId === RESPONSE_TRUCK_ID && plan?.policy === 'adaptive' ? 'Reserve for daytime response runs' : 'No stops assigned'
 
   return <section className="analytics-page routes-page" aria-label="Route Optimizer">
     <PageHeading title="Route Optimizer" description="Plan depot-to-depot collection shifts and review completed routes."
@@ -33,7 +36,7 @@ export default function Routes({
         <PanelHeading title="Dispatch preview" description="Use the current bin snapshot to plan a hypothetical dispatch." />
         <p className="routes-policy-note">
           {policy === 'adaptive'
-            ? 'Predictive urgency, feasible route insertion, and bounded route improvement.'
+            ? 'Predictive urgency, feasible route insertion, and bounded route improvement. The reserve truck runs a 10:00 response for bins at risk of overflowing.'
             : 'Fixed road sweep of public litter targets due in the modeled service window.'}
         </p>
       </div>
@@ -58,8 +61,11 @@ export default function Routes({
     </div>
     {plan ? <>
       <section className="analytics-panel analytics-panel-content">
-        <PanelHeading title={recordedPlan ? "Dispatched fleet" : "Planned fleet"} description={`Preview for ${formatTime(plan.dispatchMinute)} · ${previewStops} stops · ${formatPrecise(previewDistance)} km`}
-          action={<Badge>{recordedPlan ? "Recorded dispatch" : "Preview only"}</Badge>} />
+        <PanelHeading title={responseRun ? 'Response run' : recordedPlan ? 'Dispatched fleet' : 'Planned fleet'}
+          description={responseRun
+            ? `${formatTime(plan.dispatchMinute)} · ${RESPONSE_TRUCK_ID} serves ${previewStops} bins forecast to overflow before the evening shift · ${formatPrecise(previewDistance)} km`
+            : `Preview for ${formatTime(plan.dispatchMinute)} · ${previewStops} stops · ${formatPrecise(previewDistance)} km`}
+          action={<Badge>{recordedPlan ? 'Recorded dispatch' : 'Preview only'}</Badge>} />
         <div className="routes-fleet">
           {specs.map((spec) => {
             const route = plan.routes.find((item) => item.truckId === spec.id)
@@ -67,7 +73,7 @@ export default function Routes({
               aria-pressed={selectedRoute?.truckId === spec.id}
               disabled={!route}
               onClick={() => selectTruck(spec.id)}
-              title={route ? `Inspect planned route for ${spec.id}` : `No stops assigned to ${spec.id}`}>
+              title={route ? `Inspect planned route for ${spec.id}` : `${spec.id}: ${idleLabel(spec.id)}`}>
               <div>
                 <span className="routes-truck-icon" style={{ color: truckColor(spec.id) }}><Truck size={17} aria-hidden="true" /></span>
                 <strong>{spec.id}</strong>
@@ -75,7 +81,7 @@ export default function Routes({
               </div>
               {route ? <><span>{route.stops.length} stops · {formatPrecise(route.distanceKm)} km</span>
                 <small>{formatInteger(route.durationMinutes)} min · {formatPercent(route.reservedLoadL / spec.capacityL)} capacity reserved</small></>
-                : <span>No stops assigned</span>}
+                : <span>{idleLabel(spec.id)}</span>}
             </button>
           })}
         </div>

@@ -218,7 +218,6 @@ Version, document, and verify the release.
   - New `CHANGELOG.md` and `docs/HANDOFF.md`.
   - Rewritten README.
   - Updated architecture, decisions, contracts, methodology, demo script, and known limitations.
-  - `AGENTS.md` and `CLAUDE.md` now point to the handoff.
   - Settings explains the percentage sign convention.
 - Tests: `npm run check`, `npm run test:e2e`, and `run.bat` in both modes.
 - Results: all passed. See the final verification in [HANDOFF.md](HANDOFF.md).
@@ -348,3 +347,13 @@ See the [benchmark instructions](../README.md#benchmark-the-presentation-machine
 - Node 22.23.5 passed typecheck, lint, 59 unit tests, and the production build. The full Chromium regression run passed all 29 cases after updating the preview-to-dispatch assertion. Before that rerun, the walk-through correctly showed the recorded fleet but the prior test still expected an empty preview.
 - The last visual pass caught a 320 px HUD speed control clipped by the map edge. Its controls now stack at narrow widths. Fresh Chromium screenshots and a bounding-box check verified both 320 and 390 px.
 - The M21 hardware run measured approximately 120 FPS at 1920×1080 on Apple M1 Pro. Windows and dedicated NVIDIA verification remain open. Baseline and final review captures are available under `/tmp/wastewise-m21`.
+
+## Submission package (2026-12-05)
+
+Judge-facing README, council report script and screenshots for the hackathon submission. No application code or public contract changed.
+
+- Added `scripts/report.py`, a standard-library Python script that turns the Insights CSV into a plain-English council summary (Python workshop implementation). Checked against real 3-, 7- and 14-day exports, a missing file, a non-WasteWise CSV and an `N/A` row, in Git Bash and PowerShell.
+- Rewrote the README for judges: problem, simulated Toronto results with the cost and CO₂ trade-off, sustainability, innovation, viability, architecture and the report script. Feature names now match the navigation (City, Fleet & Routes, Insights).
+- Added `docs/screenshots/` (four 1600×900 JPEG captures from the production build).
+- Verification on Windows 11 with Node 24.22.1 (npm engine warnings only), at `0b5d5e8` plus these changes: `npm run check` passed typecheck, lint, 59/59 unit tests in 17 files and the production build. `npm run test:e2e` passed 29/29 Chromium cases. The geospatial Python tests were not re-run on this machine because `shapely` and `pyproj` are not installed.
+- Open: the RTX 4070 benchmark on this laptop and a fresh submission zip. `SustainableCity-share.zip` on the Desktop is the outdated 1.0.0 Harbor City copy.

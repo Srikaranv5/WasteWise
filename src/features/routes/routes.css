@@ -1,0 +1,92 @@
+.routes-toolbar, .routes-toolbar-actions { display: flex; justify-content: space-between; gap: 12px; }
+.routes-toolbar { align-items: end; }
+.routes-toolbar-actions { align-items: end; }
+.routes-policy-note { color: var(--analytics-muted); font-size: .74rem; margin-top: 5px !important; line-height: 1.4; }
+.routes-toolbar .analytics-select { min-width: 175px; }
+.routes-fleet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.routes-truck {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--bg, #090e14);
+  color: var(--text, #f1f5f9);
+  text-align: left;
+  display: grid;
+  gap: 5px;
+  cursor: pointer;
+  font-size: .79rem;
+}
+.routes-truck[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--analytics-accent) 60%, var(--panel-border));
+  background: color-mix(in srgb, var(--analytics-accent) 6%, var(--bg, #090e14));
+}
+.routes-truck:disabled { cursor: default; color: var(--analytics-muted); }
+.routes-truck div { display: flex; gap: 8px; align-items: center; }
+.routes-truck small, .routes-truck-arrow, .routes-map-footer, .routes-itinerary-summary { color: var(--analytics-muted); }
+.routes-truck-arrow { margin-left: auto; }
+.routes-truck-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.routes-map { overflow: hidden; display: flex; flex-direction: column; }
+.routes-map .analytics-panel-heading { padding: 16px; }
+.routes-map figure { height: 300px; flex: 1 0 260px; border-block: 1px solid var(--panel-border); }
+.routes-map-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  padding: 9px 14px;
+  font-size: .72rem;
+}
+.routes-map-footer span:first-child { display: flex; align-items: center; gap: 6px; }
+.routes-itinerary-summary { display: grid; gap: 5px; margin-top: 11px; font-size: .74rem; }
+.routes-itinerary-summary progress { width: 100%; height: 6px; accent-color: var(--analytics-accent); }
+.routes-stop-scroll { max-height: 282px; overflow: auto; padding-inline: 2px; }
+.routes-stops, .routes-unassigned { list-style: none; padding: 0; margin: 7px 0 0; }
+.routes-stops li, .routes-history-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--panel-border);
+  font-size: .76rem;
+}
+.routes-stops li:last-child, .routes-history-row:last-child { border: 0; }
+.routes-stop-index {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 1px solid var(--panel-border);
+  border-radius: 50%;
+  color: var(--analytics-muted);
+  font-size: .68rem;
+}
+.routes-stops button, .routes-unassigned button { min-height: 22px; }
+.routes-stops small, .routes-history-row p, .routes-unassigned :is(p, small) { display: block; color: var(--analytics-muted); font-size: .72rem; line-height: 1.45; }
+.routes-unassigned { max-height: 260px; overflow: auto; }
+.routes-unassigned li { border-bottom: 1px solid var(--panel-border); padding-block: 8px; }
+.routes-unassigned li:last-child { border: 0; }
+.routes-history { max-height: 400px; overflow: auto; margin-top: 12px; padding-inline: 2px; }
+.routes-history-row p { margin-top: 2px; }
+@media (max-width: 950px) {
+  .routes-toolbar { align-items: flex-start; flex-direction: column; }
+}
+@media (max-width: 530px) {
+  .routes-fleet { grid-template-columns: minmax(0, 1fr); }
+  .routes-map .analytics-panel-heading { flex-wrap: wrap; gap: 8px; }
+}
+@media (max-width: 390px) {
+  .routes-toolbar-actions { align-items: stretch; flex-direction: column; width: 100%; }
+  .routes-history-row { grid-template-columns: auto minmax(0, 1fr); }
+  .routes-history-row button { grid-column: 2; justify-self: start; }
+}

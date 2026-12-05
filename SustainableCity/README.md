@@ -1,8 +1,8 @@
 # WasteWise
 
-WasteWise is an offline browser simulator for predictive municipal waste collection. It compares a fixed collection schedule with an adaptive, forecast-driven policy on the same fictional city, fleet, and demand. All city data and results are simulated.
+WasteWise is an offline browser simulator for predictive municipal waste collection. It compares a fixed collection schedule with an adaptive, forecast-driven policy on the same city, fleet, and demand. Choose fictional Harbor City or the Toronto Pilot, which uses real municipal geography and simulated waste operations.
 
-Version 1.0.0. See the [changelog](CHANGELOG.md).
+The Toronto pilot extends the 1.0.0 simulator. See the [pilot report](docs/TORONTO_PILOT.md) and [changelog](CHANGELOG.md).
 
 ## Run it
 
@@ -15,6 +15,8 @@ nvm use
 npm ci
 npm run dev
 ```
+
+Open `http://localhost:5173/?city=toronto` for the Toronto walkthrough. The **City environment** selector switches between Toronto and Harbor City. The Toronto asset is bundled locally.
 
 ## What it does
 
@@ -57,3 +59,9 @@ docs/          tracker, contracts, architecture, methodology, demo script, limit
 - [Milestone tracker](docs/PROGRESS.md) and [master plan](MASTER_PLAN.md).
 - [Contracts](docs/CONTRACTS.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md).
 - [Methodology](docs/METHODOLOGY.md), [known limitations](docs/KNOWN_LIMITATIONS.md), [demo script](docs/DEMO_SCRIPT.md).
+
+## Toronto geography and sources
+
+The pilot covers Riverside–Leslieville. The road graph has 804 nodes and 944 edges, 94 municipal receptacles, and 1,600 mapped building outline parts. The simulator models public litter operations. Published residential schedules appear as historical context for 2026. The presentation uses Commissioners Transfer Station as an assumed start/end point.
+
+Contains information licensed under the [Open Government Licence – Toronto](https://open.toronto.ca/open-data-licence/). WasteWise is an independent hackathon prototype with no City of Toronto affiliation. [Source details](docs/DATA_SOURCES.md) · [Pinned inputs and regeneration](docs/DATA_PIPELINE.md) · [Source manifest](data/sources/toronto/manifest.json)

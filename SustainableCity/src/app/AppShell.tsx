@@ -4,8 +4,10 @@ import {
   Map, Menu, Pause, Play, RotateCcw, Route, Settings2, SkipForward, X,
 } from 'lucide-react'
 import type { Policy } from '../domain/model'
+import type { CityDatasetMetadata, DatasetId } from '../domain/datasets'
 import type { Page } from '../domain/views'
 import { DAY_MINUTES } from '../domain/config'
+import { torontoClock } from '../engine/simulation/calendar'
 
 export const NAVIGATION = [
   { page: 'overview', title: 'Overview', icon: Gauge },
@@ -26,6 +28,10 @@ interface Props {
   readonly page: Page
   readonly navigate: (page: Page) => void
   readonly cityName: string
+  readonly dataset?: DatasetId
+  readonly datasetLoading?: DatasetId | null
+  readonly metadata?: CityDatasetMetadata
+  readonly switchDataset?: (id: DatasetId) => void
   readonly minute: number
   readonly playing: boolean
   readonly speed: number
@@ -49,7 +55,9 @@ export default function AppShell(props: Props) {
   const mainRef = useRef<HTMLElement>(null)
   const closeFocus = useRef<'menu' | 'main' | null>(null)
   const previousPage = useRef(props.page)
-  const { day, time } = virtualTime(props.minute)
+  const { day, time: elapsedTime } = virtualTime(props.minute)
+  const local = props.metadata && torontoClock(props.metadata.collection.startDate, props.minute)
+  const time = local?.time ?? elapsedTime
   const active = NAVIGATION.find((item) => item.page === props.page)
 
   useLayoutEffect(() => {
@@ -133,7 +141,7 @@ export default function AppShell(props: Props) {
       </div>
       <div className="city-identity">
         <span className="city-icon"><Map size={18} aria-hidden="true" /></span>
-        <span><strong>{props.cityName}</strong><small>Fictional city</small></span>
+        <span><strong>{props.cityName}</strong><small>{props.metadata?.regionName ?? 'Fictional city'}</small></span>
         <span className="city-indicator" aria-hidden="true" />
       </div>
       <nav aria-label="Main navigation" className="sidebar-nav">
@@ -171,17 +179,18 @@ export default function AppShell(props: Props) {
             <Activity size={14} aria-hidden="true" />
             <span>{props.hasEnded ? 'Complete' : props.playing ? 'Running' : 'Paused'}</span>
           </span>
-          <span className="virtual-clock" role="timer" aria-label={'Day ' + day + ', ' + time}>
+          <span className="virtual-clock" role="timer" title={local && `${local.date} · America/Toronto`}
+            aria-label={local ? `${local.date}, ${time} Toronto time` : 'Day ' + day + ', ' + time}>
             <Clock3 size={15} aria-hidden="true" /><span>Day {day}</span><strong>{time}</strong>
           </span>
           <div className="simulation-buttons">
             <button className="icon-button play-button" aria-label={props.playing ? 'Pause simulation' : 'Play simulation'}
               title={props.hasEnded ? 'Reset simulation to play again' : props.playing ? 'Pause simulation' : 'Play simulation'}
-              disabled={props.hasEnded} onClick={props.togglePlaying}>
+              disabled={props.hasEnded || !!props.datasetLoading} onClick={props.togglePlaying}>
               {props.playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             </button>
             <button className="icon-button" aria-label="Step simulation one hour" title="Step one simulated hour"
-              disabled={props.hasEnded} onClick={props.step}><SkipForward size={16} aria-hidden="true" /></button>
+              disabled={props.hasEnded || !!props.datasetLoading} onClick={props.step}><SkipForward size={16} aria-hidden="true" /></button>
             <select className="speed-select" aria-label="Simulation speed" value={props.speed}
               onChange={(event) => props.changeSpeed(Number(event.currentTarget.value))}>
               {[1, 2, 4, 8].map((speed) => <option key={speed} value={speed}>{speed}×</option>)}
@@ -193,17 +202,25 @@ export default function AppShell(props: Props) {
         </div>
       </header>
       <div className="context-bar">
-        <div><span className="context-dot" />Fictional city simulation</div>
+        <div><span className="context-dot" />{props.metadata ? 'Real-world geography · Simulated waste operations' : 'Fictional city simulation'}</div>
         <div className="context-selectors">
+        {props.switchDataset && <label><span>Environment</span><select aria-label="City environment"
+          value={props.datasetLoading ?? props.dataset ?? 'harbor'}
+          onChange={(event) => props.switchDataset?.(event.target.value === 'toronto' ? 'toronto' : 'harbor')}>
+          <option value="toronto">Toronto Pilot — Real geography</option>
+          <option value="harbor">Harbor City — Procedural simulation</option>
+        </select></label>}
         <label><span>Collection policy</span><select aria-label="Live collection policy" value={props.livePolicy}
+          disabled={!!props.datasetLoading}
           onChange={(event) => props.policyChanged(event.currentTarget.value === 'traditional' ? 'traditional' : 'adaptive')}>
           <option value="adaptive">Adaptive</option>
           <option value="traditional">Fixed schedule</option>
         </select></label>
         <label><span>Live scenario</span><select value={props.scenario} aria-label="Live scenario"
+          disabled={!!props.datasetLoading}
           onChange={(event) => props.scenarioChanged(event.currentTarget.value === 'festival' ? 'festival' : 'standard')}>
           <option value="standard">Standard operations</option>
-          <option value="festival">Harbor Festival</option>
+          <option value="festival">{props.metadata ? 'Riverside demand event' : 'Harbor Festival'}</option>
         </select></label>
         </div>
       </div>

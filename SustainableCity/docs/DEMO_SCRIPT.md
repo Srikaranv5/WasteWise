@@ -30,3 +30,18 @@ If WebGL is unavailable, show the same view and truck replay on the 2D map. Use 
 - **What are the limits?** The city, demand, fuel rate, and costs are illustrative. The MVP models fixed dispatch times, simplified vehicles, and no real traffic or disposal unloading. Results support policy exploration and require pilot data before operational use.
 
 The team should verify organizer AI-use rules, disclose assistance as required, and report workshop participation and implementation from actual attendance and work.
+
+## Toronto pilot walkthrough
+
+Serve the production build locally and open `http://127.0.0.1:4173/?city=toronto`. Confirm the environment label says **Real-world geography · Simulated waste operations**, then start **Demo mode**. Switch to **2D Map** if 3D is unavailable or slow on the presentation device. Harbor City remains selectable as a backup.
+
+| Time | On screen and talking point |
+| --- | --- |
+| 0:00–0:50 | Overview. Explain the fixed collection comparison and the pilot's 94 documented public litter locations in Riverside–Leslieville. |
+| 0:50–1:25 | **Open the digital twin.** Orbit the real streets and buildings, then inspect a selected receptacle. Point out the recorded location, published service frequency where present, and simulated fill. |
+| 1:25–1:55 | **Announce the Riverside event.** Show the updated forecast. Explain that the demand increase is a modeled scenario. |
+| 1:55–2:30 | **Preview adaptive routes**, then **Replay a completed shift.** Show a truck following the actual road geometry. Identify Commissioners Transfer Station as an assumed start/end location. |
+| 2:30–3:05 | **Compare both strategies.** Read actual distance and cost results, overflow, missed requirements, and unassigned urgent bins. Both policies use the same road graph and service opportunities. |
+| 3:05–3:30 | **Finish demo.** Open Settings for the data sources and the distinct 2026 residential calendar context. Explain what needs validation in a real municipal trial. |
+
+If asked about usable data, explain that the City provides mapped street furniture and seasonal service frequency. The model supplies the exact weekdays, hours, generation and fill. If asked about route accuracy, explain that source intersection IDs and one-way codes control graph connectivity. A real deployment would need verified turn, access, fleet and dispatch instructions.

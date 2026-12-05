@@ -35,6 +35,8 @@ function activityLabel(event: SimulationEvent): string | null {
       return `${event.truckId} completed its route`
     case 'overflow':
       return `${event.binId} rejected ${formatNumber(event.volumeL)} L`
+    case 'missed-service':
+      return `${event.binId} missed its modeled service requirement`
     case 'demand':
       return `${formatInteger(event.generatedL)} L generated across the city`
     default:
@@ -139,9 +141,11 @@ export default function Overview({ city, run, forecasts, metrics, comparison, on
     </div>
 
     <div className="analytics-metrics">
-      <Metric icon={<Boxes size={15} />} label="Smart bins" value={formatInteger(city.bins.length)} detail={`${city.districts.length} monitored districts`} />
+      <Metric icon={<Boxes size={15} />} label={city.metadata ? 'Modeled targets' : 'Smart bins'} value={formatInteger(city.bins.length)}
+        detail={city.metadata ? `${city.metadata.coverage.documentedBins} documented locations` : `${city.districts.length} monitored districts`} />
       <Metric icon={<TriangleAlert size={15} />} label="Critical bins" value={formatInteger(network.critical)} detail="At least 90% full" tone={network.critical > 0 ? 'critical' : undefined} />
-      <Metric icon={<CircleGauge size={15} />} label="Average fill" value={formatPercent(network.average)} detail="Across all smart bins" />
+      <Metric icon={<CircleGauge size={15} />} label={city.metadata ? 'Simulated average fill' : 'Average fill'}
+        value={formatPercent(network.average)} detail={city.metadata ? 'Across modeled receptacles' : 'Across all smart bins'} />
       <Metric icon={<Truck size={15} />} label="Active trucks" value={`${activeTrucks} / ${trucks.length}`} detail="Traveling or servicing a bin" />
       <Metric icon={<Route size={15} />} label="Distance traveled" value={formatPrecise(metrics.distanceKm)} unit="km" detail="Completed road travel" />
       <Metric icon={<Fuel size={15} />} label="Estimated fuel" value={formatPrecise(metrics.fuelL)} unit="L" detail="Modeled fuel consumption" />

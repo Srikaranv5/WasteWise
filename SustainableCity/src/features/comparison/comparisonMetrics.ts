@@ -24,6 +24,15 @@ export const COMPARISON_METRICS: readonly MetricDefinition[] = [
   { key: 'generatedL', label: 'Waste generated', unit: 'L', format: formatNumber },
 ]
 
+const SERVICE_METRICS: readonly MetricDefinition[] = [
+  { key: 'missedService', label: 'Missed service requirements', smallerIsBetter: true, format: formatInteger },
+  { key: 'unassignedUrgent', label: 'Urgent bins unassigned at dispatch', smallerIsBetter: true, format: formatInteger },
+]
+
+export function comparisonMetrics(result: ComparisonResult | null): readonly MetricDefinition[] {
+  return result?.traditional.missedService === undefined ? COMPARISON_METRICS : [...COMPARISON_METRICS, ...SERVICE_METRICS]
+}
+
 const BYTE_ORDER_MARK = String.fromCharCode(0xfeff)
 
 function csvField(value: string | number): string {
@@ -46,14 +55,22 @@ export function comparisonCsv(result: ComparisonResult): string {
     ['Duration (simulated days)', result.config.durationDays],
     ['Demand seed', result.config.demandSeed],
     ['City', result.cityId],
+    ...(result.dataset ? [
+      ['Pilot area', result.dataset.regionName],
+      ['Dataset SHA-256', result.dataset.datasetChecksum],
+      ['Dataset snapshot', result.dataset.importedAt],
+      ['Service profile', 'Public litter receptacles'],
+      ['Geography attribution', result.dataset.sources[0]?.attribution ?? 'City of Toronto'],
+      ...result.dataset.sources.map((source) => ['Geographic source', source.title, source.sourceUrl, source.licenceUrl]),
+    ] : []),
     [],
     ['Metric', 'Unit', 'Traditional fixed schedule', 'WasteWise adaptive', 'Adaptive change (%)'],
-    ...COMPARISON_METRICS.map((metric) => {
+    ...comparisonMetrics(result).map((metric) => {
       const reduction = result.differences[metric.key]
       return [
         metric.label, metric.unit ?? 'count',
-        rounded(result.traditional[metric.key], 2), rounded(result.adaptive[metric.key], 2),
-        reduction === null ? 'N/A' : rounded(reduction === 0 ? 0 : -reduction, 1),
+        rounded(result.traditional[metric.key] ?? 0, 2), rounded(result.adaptive[metric.key] ?? 0, 2),
+        reduction == null ? 'N/A' : rounded(reduction === 0 ? 0 : -reduction, 1),
       ]
     }),
   ]

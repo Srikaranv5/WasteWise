@@ -3,11 +3,11 @@ import { ChartNoAxesCombined, Download, Equal, FlaskConical, Gauge, Play, Sparkl
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
-import { DAY_MINUTES, FESTIVAL } from '../../domain/config'
+import { cityDemandEvent, DAY_MINUTES, FESTIVAL } from '../../domain/config'
 import type { ComparisonResult, DemandEvent, DistrictKind, SustainabilityMetrics } from '../../domain/model'
 import type { ComparisonProps } from '../../domain/views'
 import { Badge, Empty, PageHeading, PanelHeading, formatClock, formatNumber, formatPrecise } from '../overview/analytics-ui'
-import { COMPARISON_METRICS as metrics, comparisonCsv, comparisonFileName, type MetricDefinition } from './comparisonMetrics'
+import { comparisonMetrics, comparisonCsv, comparisonFileName, type MetricDefinition } from './comparisonMetrics'
 import './comparison.css'
 
 const traditionalColor = '#8ca6bf'
@@ -17,19 +17,20 @@ const districts: Record<DistrictKind, string> = {
   recreational: 'Recreational', residential: 'Residential', commercial: 'Commercial', downtown: 'Downtown', industrial: 'Industrial',
 }
 
-function metricValue(metric: MetricDefinition, value: number) {
+function metricValue(metric: MetricDefinition, value: number | undefined) {
+  if (value === undefined) return 'N/A'
   const formatted = metric.format(value)
   return metric.unit && metric.unit !== 'CAD' ? `${formatted} ${metric.unit}` : formatted
 }
 
-export function formatComparisonChange(reduction: number | null) {
-  if (reduction === null) return 'N/A'
+export function formatComparisonChange(reduction: number | null | undefined) {
+  if (reduction == null) return 'N/A'
   if (reduction === 0) return '0%'
   if (Math.abs(reduction) < 0.1) return `<0.1% ${reduction > 0 ? 'lower' : 'higher'}`
   return `${reduction > 0 ? '−' : '+'}${formatNumber(Math.abs(reduction))}%`
 }
 
-function changeTone(reduction: number | null, metric: MetricDefinition) {
+function changeTone(reduction: number | null | undefined, metric: MetricDefinition) {
   if (!reduction || !metric.smallerIsBetter) return 'neutral'
   return reduction > 0 ? 'accent' : 'warning'
 }
@@ -51,31 +52,36 @@ function comparisonSummary(traditional: number, adaptive: number, unit: string) 
   return `Adaptive collection recorded ${formatPrecise(difference)} ${unit} ${adaptive < traditional ? 'less' : 'more'}.`
 }
 
-export default function Comparison({ config, configure, result, running, runComparison }: ComparisonProps) {
+export default function Comparison({ city, config, configure, result, running, runComparison }: ComparisonProps) {
   const [metricKey, setMetricKey] = useState<keyof SustainabilityMetrics>('distanceKm')
+  const metrics = comparisonMetrics(result)
   const chartMetric = metrics.find((metric) => metric.key === metricKey) ?? metrics[0]
-  const event = config.events.find((candidate) => candidate.id === FESTIVAL.id)
+  const displayedKey = chartMetric.key
+  const eventDefault = city ? cityDemandEvent(city) : FESTIVAL
+  const event = config.events.find((candidate) => candidate.id === eventDefault.id)
+  const geographic = city?.metadata !== undefined
+  const districtOptions = geographic ? city.districts.map(({ id, name }) => [id, name] as const) : Object.entries(districts)
   const series = useMemo(() => {
     if (!result) return []
     const byMinute = new Map<number, { minute: number; adaptive?: number; traditional?: number }>()
     for (const point of result.traditionalSeries) {
-      byMinute.set(point.minute, { minute: point.minute, traditional: point.metrics[metricKey] })
+      byMinute.set(point.minute, { minute: point.minute, traditional: point.metrics[displayedKey] })
     }
     for (const point of result.adaptiveSeries) {
-      byMinute.set(point.minute, { ...byMinute.get(point.minute), minute: point.minute, adaptive: point.metrics[metricKey] })
+      byMinute.set(point.minute, { ...byMinute.get(point.minute), minute: point.minute, adaptive: point.metrics[displayedKey] })
     }
     return [...byMinute.values()].sort((first, second) => first.minute - second.minute)
-  }, [result, metricKey])
+  }, [result, displayedKey])
 
   function configureEvent(updated: DemandEvent) {
     configure({ ...config, events: config.events.map((candidate) => candidate.id === updated.id ? updated : candidate) })
   }
   function selectScenario(hasFestival: boolean) {
-    const otherEvents = config.events.filter((candidate) => candidate.id !== FESTIVAL.id)
+    const otherEvents = config.events.filter((candidate) => candidate.id !== eventDefault.id)
     configure({
       ...config,
-      name: hasFestival ? FESTIVAL.name : 'Standard operations',
-      events: hasFestival ? [...otherEvents, event ?? FESTIVAL] : otherEvents,
+      name: hasFestival ? eventDefault.name : 'Standard operations',
+      events: hasFestival ? [...otherEvents, event ?? eventDefault] : otherEvents,
     })
   }
 
@@ -84,13 +90,15 @@ export default function Comparison({ config, configure, result, running, runComp
       action={<Badge tone="accent"><FlaskConical size={13} /> Paired simulation</Badge>} />
 
     <section className="analytics-panel analytics-panel-content comparison-config">
-      <PanelHeading title="Comparison setup" description={`Both strategies share initial fill, fleet, road network, and a daily ${formatClock(config.dispatchMinuteOfDay)} dispatch window.`} />
+      <PanelHeading title="Comparison setup" description={geographic
+        ? `Both policies share the directed road network, initial fill, fleet, and public litter service requirements. ${formatClock(config.dispatchMinuteOfDay)} Toronto time is modeled.`
+        : `Both strategies share initial fill, fleet, road network, and a daily ${formatClock(config.dispatchMinuteOfDay)} dispatch window.`} />
       <div className="comparison-controls">
         <label className="analytics-label">Comparison scenario
           <select className="analytics-select" value={event ? 'festival' : 'standard'} disabled={running}
             onChange={(change) => selectScenario(change.target.value === 'festival')}>
             <option value="standard">Standard operations</option>
-            <option value="festival">Harbor Festival</option>
+            <option value="festival">{eventDefault.name}</option>
           </select>
         </label>
         <label className="analytics-label">Comparison duration
@@ -106,16 +114,16 @@ export default function Comparison({ config, configure, result, running, runComp
         </button>
       </div>
       {event && <fieldset className="comparison-event" disabled={running}>
-        <legend><Sparkles size={14} /> Festival demand</legend>
-        <label className="analytics-label">Festival district
+        <legend><Sparkles size={14} /> {geographic ? 'Modeled event demand' : 'Festival demand'}</legend>
+        <label className="analytics-label">{geographic ? 'Event district' : 'Festival district'}
           <select className="analytics-select" value={event.districtId} onChange={(change) => {
             const districtId = Object.keys(districts).find((id): id is DistrictKind => id === change.target.value && id in districts)
             if (districtId) configureEvent({ ...event, districtId })
           }}>
-            {Object.entries(districts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            {districtOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
-        <label className="analytics-label">Festival starts on day 1
+        <label className="analytics-label">{geographic ? 'Event starts on day 1' : 'Festival starts on day 1'}
           <input className="analytics-input" type="time" step={900} value={formatClock(event.startMinute)}
             onChange={(change) => {
               const [hours, minutes] = change.target.value.split(':').map(Number)
@@ -125,9 +133,9 @@ export default function Comparison({ config, configure, result, running, runComp
               })
             }} />
         </label>
-        <label className="analytics-label">Festival duration <span className="comparison-field-value">{formatNumber((event.endMinute - event.startMinute) / 60)} h</span>
+        <label className="analytics-label">{geographic ? 'Event duration' : 'Festival duration'} <span className="comparison-field-value">{formatNumber((event.endMinute - event.startMinute) / 60)} h</span>
           <input className="comparison-range" type="range" min={1} max={48} step={1}
-            aria-label="Festival duration" aria-valuetext={`${(event.endMinute - event.startMinute) / 60} hours`}
+            aria-label={geographic ? 'Event duration' : 'Festival duration'} aria-valuetext={`${(event.endMinute - event.startMinute) / 60} hours`}
             value={(event.endMinute - event.startMinute) / 60}
             onChange={(change) => configureEvent({ ...event, endMinute: event.startMinute + 60 * change.target.valueAsNumber })} />
         </label>
@@ -145,6 +153,7 @@ export default function Comparison({ config, configure, result, running, runComp
       <section className="analytics-panel analytics-panel-content comparison-result" aria-label="Comparison results">
         <PanelHeading title="Comparison results" description={`${result.config.name} · ${result.config.durationDays} simulated days · demand seed ${result.config.demandSeed}`}
           action={<Badge>Simulated results</Badge>} />
+        {result.dataset && <p className="analytics-small">{result.dataset.regionName} public litter pilot. Read operating cost and overflow alongside missed required collections and unassigned urgent bins.</p>}
         <div className="comparison-summary">
           {[metrics[0], metrics[3], metrics[4]].map((metric) => <article className="comparison-summary-item" key={metric.key}>
             <span>{metric.label}</span>
@@ -158,7 +167,7 @@ export default function Comparison({ config, configure, result, running, runComp
       <section className="analytics-panel analytics-panel-content comparison-charts">
         <PanelHeading title="Performance charts" description="Inspect totals and time series for the same metric."
           action={<label className="analytics-label">Chart metric
-            <select className="analytics-select" value={metricKey} onChange={(change) => {
+            <select className="analytics-select" value={displayedKey} onChange={(change) => {
               const match = metrics.find((metric) => metric.key === change.target.value)
               if (match) setMetricKey(match.key)
             }}>
@@ -174,7 +183,7 @@ export default function Comparison({ config, configure, result, running, runComp
             <h3>Total {chartMetric.label.charAt(0).toLowerCase() + chartMetric.label.slice(1)}{chartMetric.unit && ` (${chartMetric.unit})`}</h3>
             <div className="analytics-chart analytics-chart-tall" aria-label={`Bar chart for ${chartMetric.label}`}>
               <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 240, height: 230 }}>
-                <BarChart data={[{ metric: chartMetric.label, traditional: result.traditional[metricKey], adaptive: result.adaptive[metricKey] }]}
+                <BarChart data={[{ metric: chartMetric.label, traditional: result.traditional[displayedKey], adaptive: result.adaptive[displayedKey] }]}
                   margin={{ top: 8, right: 8, left: -10, bottom: 10 }} barGap={10} barSize={46}>
                   <CartesianGrid stroke="#293b48" strokeDasharray="4 4" vertical={false} />
                   <XAxis dataKey="metric" hide />

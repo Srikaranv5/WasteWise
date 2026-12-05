@@ -33,7 +33,8 @@ export default function Routes({
         <p className="routes-policy-note">
           {policy === 'adaptive'
             ? 'Predictive urgency, feasible route insertion, and bounded route improvement.'
-            : 'Fixed geographic collection order with rotating coverage across dispatches.'}
+            : city.metadata ? 'Fixed road sweep of public litter targets due in the modeled service window.'
+              : 'Fixed geographic collection order with rotating coverage across dispatches.'}
         </p>
       </div>
       <div className="routes-toolbar-actions">

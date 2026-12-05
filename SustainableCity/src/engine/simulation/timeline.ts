@@ -9,14 +9,23 @@ export function buildTimeline(city: City, plan: RoutePlan, route: TruckRoute, tr
   let currentNode = city.depotNodeId
   let currentMinute = plan.dispatchMinute
   function travel(to: string) {
-    const path = leg(currentNode, to).nodeIds
-    for (const next of path.slice(1)) {
-      const travelTime = travelMinutes(graph.edgeDistance(currentNode, next), truck.speedKmh)
+    const path = leg(currentNode, to)
+    const start = currentMinute
+    let travelled = 0
+    for (let index = 1; index < path.nodeIds.length; index += 1) {
+      const next = path.nodeIds[index]
+      const distance = graph.edgeDistance(currentNode, next)
+      travelled += distance
+      // Geographic graph splits should not each round up to another full minute.
+      const endMinute = graph.roundTravelPerLeg
+        ? start + path.minutes * (index === path.nodeIds.length - 1 ? 1 : travelled / path.km)
+        : currentMinute + travelMinutes(distance, truck.speedKmh)
       segments.push({
-        type: 'travel', startMinute: currentMinute, endMinute: currentMinute + travelTime,
+        type: 'travel', startMinute: currentMinute, endMinute,
         fromNodeId: currentNode, toNodeId: next,
+        ...(graph.roundTravelPerLeg && { geometry: graph.edgeGeometry(currentNode, next) }),
       })
-      currentMinute += travelTime
+      currentMinute = endMinute
       currentNode = next
     }
   }

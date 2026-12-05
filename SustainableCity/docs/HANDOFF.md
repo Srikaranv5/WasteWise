@@ -1,18 +1,18 @@
-# WasteWise handoff · release 1.0.0
+# WasteWise handoff
 
-This is the starting point for the next developer or coding agent (Codex, Claude Code, or a person). It describes the state as of 2026-12-05, how to verify it, what is easy to break, and what to build next.
+This is the starting point for the next developer or coding agent (Codex, Claude Code, or a person). Use the tracker for current milestone state and this handoff for verification and invariants.
 
 Read in this order: this file → [AGENTS.md](../AGENTS.md) → [PROGRESS.md](PROGRESS.md) → [CONTRACTS.md](CONTRACTS.md) → [ARCHITECTURE.md](ARCHITECTURE.md). [HANDOFF_M00.md](HANDOFF_M00.md) is the original kickoff note and is kept for history only.
 
 ## State
 
-- Milestones M00–M18 are DONE. **M19, the Toronto pilot district map, is the only open milestone.** Its scope, contract impact, acceptance criteria, and risks are in [PROGRESS.md](PROGRESS.md#m19--toronto-pilot-district-map-planned).
+- M00–M18 remain the Harbor City 1.0.0 baseline. M19 adds the Toronto public litter pilot in Riverside–Leslieville. See the [tracker](PROGRESS.md#m19--toronto-pilot-district-map) for verified release status.
 - The app is feature complete for the demo: Overview, Digital Twin (2D and 3D), Route Optimizer, Strategy Comparison with CSV export, Settings and Methodology, and a six-step demo mode.
-- Final verification on 2026-12-05:
+- Harbor City baseline verification recorded on 2026-12-05:
   - `npm run check`: typecheck, lint, 51/51 unit tests in 14 files, and a production build with no warnings.
   - `npm run test:e2e`: 24/24 Chromium tests.
   - `run.bat` worked in both dev and preview modes.
-- There is no Git history. The folder is not a Git repository. Before parallel work, run `git init`, commit the current tree as the 1.0.0 baseline, and only then follow the worktree rules in `AGENTS.md`.
+- The parent Git repository already tracks this application. The M19 integration branch is `m19/toronto-pilot`, based on `2c29917`.
 
 ## Run and verify
 
@@ -24,7 +24,7 @@ npx playwright install chromium     # once per machine
 npm run test:e2e                    # builds, serves on 127.0.0.1:4173, runs Chromium
 ```
 
-On Windows, `run.bat` (dev) and `run.bat preview` (production build) do the same without a terminal. Expected results today: 51 unit tests and 24 browser tests, all passing.
+On Windows, `run.bat` (dev) and `run.bat preview` (production build) do the same without a terminal. See the milestone tracker for current test counts.
 
 ### Environment notes
 
@@ -63,37 +63,11 @@ Ownership areas (Integration, Engine, Maps, Analytics) are listed in `AGENTS.md`
 10. **Simulated labelling and offline use.** Every results surface says simulated. No runtime network requests: the first browser test aborts any off-origin request and fails if one happens.
 11. **Accessible names used by tests.** Many e2e selectors use roles and labels ("Step simulation one hour", "Route playback", "Inspect BIN-001", "Download CSV"). Renaming one means updating the tests and the demo script.
 
-## What to build next
+## Toronto pilot
 
-### M19 · Toronto pilot district (planned)
+Start with the [pilot bounds and coverage](TORONTO_PILOT.md), [source verification](DATA_SOURCES.md), [reproduction commands](DATA_PIPELINE.md), and [presentation walkthrough](DEMO_SCRIPT.md#toronto-pilot-walkthrough). Open `/?city=toronto` on the local server. The selector also loads Harbor City, and both views share the same simulation state.
 
-Follow the scope in PROGRESS.md. Recommended order:
-
-1. Agree on the contract changes with the user first:
-   - `createCity` becomes a loader for a bundled dataset.
-   - Districts become wards or collection areas.
-   - Dispatch moves from one daily window to a weekly calendar per district (garbage/recycling alternation).
-   - Building geometry needs a source or a simplified fallback.
-2. Pick the pilot area and confirm the current status of the data sources:
-   - Toronto Open Data: the Centreline is marked retired, so check what replaced it.
-   - OpenStreetMap: roads and `amenity=waste_basket` points.
-   - The City's curbside collection schedule data.
-   - Check each source's licence: Open Government Licence – Toronto, ODbL.
-3. Write an offline preprocessing script (outside the runtime) that projects to planar kilometres, snaps bins to road nodes, checks connectivity, and emits a JSON file bundled under `src/` or `public/`.
-4. Keep demand simulated and labelled. Keep the Harbor City generator for tests and as a fallback until the Toronto data passes every invariant above.
-5. Acceptance (from PROGRESS.md):
-   - The road graph is connected and every bin is reachable from the depot.
-   - Both maps render the same data.
-   - Comparison stays deterministic and keeps mass balance.
-   - A 7-day comparison finishes in under 2 s.
-   - Every source is credited in Settings and the README.
-
-### Smaller follow-ups (not milestones yet)
-
-- Re-run the full verification on Node 22.23.5, then `git init` and commit the baseline.
-- Rehearse the demo on the presentation laptop and note the 3D frame rate (unmeasured; CI uses software WebGL).
-- Full screen-reader pass over the Digital Twin and replay controls.
-- The comparison UI edits a single festival event. Multiple or custom events would need a small UI and contract review.
+The pilot runs only public litter operations. Three published 2026 residential calendars are contextual. City data is bundled at build time, with the source extracts and licence recorded separately. Check the tracker for the demo-machine measurements and remaining rehearsal tasks.
 
 ## Handoff rule
 

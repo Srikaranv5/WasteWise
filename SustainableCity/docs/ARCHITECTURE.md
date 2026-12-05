@@ -22,3 +22,11 @@ Pages use hash routes (`#overview`, `#twin`, `#routes`, `#comparison`, `#setting
 ## Build
 
 Vite splits each workspace, Recharts, and the Three.js scene into separate chunks. Only the lazily loaded 3D scene exceeds 500 kB (about 930 kB, 253 kB gzip), so the warning limit is set to 1,000 kB in `vite.config.ts`.
+
+## Toronto dataset integration
+
+The application can switch between a procedural city and a versioned geographic dataset. The Toronto loader reads the bundled same-origin JSON asset, checks its schema and graph, then atomically resets simulation, comparison, filters, selection, camera, and replay. The Harbor City preference key stays compatible with 1.0.0. Toronto has its own versioned preferences and the app remembers the selected environment. A failed Toronto load keeps the current city and displays recovery controls.
+
+The development pipeline pins source extracts, projects geometry, builds and validates the directed road graph, and writes a compact data asset. The browser does not contact dataset providers. The pure engine schedules collection using a calendar provider and caches Dijkstra searches by city. Heap-based search and directed 2-opt work with both street networks. Maps, route details, and recorded animation use the same road polylines.
+
+Toronto uses Canvas-backed Leaflet vectors and tiled, merged Three.js building meshes. Three.js draws road surfaces on the same polyline centreline and retains the 2D fallback. The Three.js chunk loads lazily. Camera mode, graphics quality, and data layers can be set independently of simulated operations.

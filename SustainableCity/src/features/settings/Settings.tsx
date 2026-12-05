@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { BookOpen, Check, Fuel, RotateCcw, Save, Truck } from 'lucide-react'
 import { DEFAULT_ASSUMPTIONS } from '../../domain/config'
-import type { OperatingAssumptions } from '../../domain/model'
-import { ASSUMPTION_RANGES, WHOLE_NUMBER_ASSUMPTIONS, validAssumptionValue, validAssumptions } from '../../domain/validation'
+import type { DemandAssumptions, OperatingAssumptions } from '../../domain/model'
+import { ASSUMPTION_RANGES, DEMAND_RANGES, WHOLE_NUMBER_ASSUMPTIONS, validAssumptionValue, validAssumptions, validDemandAssumptions } from '../../domain/validation'
 import type { SettingsProps } from '../../domain/views'
-import { Badge, PageHeading, PanelHeading, formatCurrency, formatPrecise } from '../overview/analytics-ui'
+import { Badge, PageHeading, PanelHeading, formatClock, formatCurrency, formatPrecise } from '../overview/analytics-ui'
+import SourceTransparency from './SourceTransparency'
 import './settings.css'
 
 interface SettingField {
@@ -98,13 +99,56 @@ function AssumptionsForm({ assumptions, updateAssumptions, error }: SettingsProp
   </form>
 }
 
-export default function Settings({ assumptions, updateAssumptions, error }: SettingsProps) {
+const demandLabels: Record<keyof DemandAssumptions, string> = {
+  binCapacityL: 'Modeled bin capacity (L)', startingFillScale: 'Starting fill multiplier',
+  rateScale: 'Generation rate multiplier', hourlyVariation: 'Hourly variation scale', weekendMultiplier: 'Weekend demand multiplier',
+}
+
+function DemandSettings({ demandAssumptions, updateDemandAssumptions }: {
+  demandAssumptions: DemandAssumptions; updateDemandAssumptions: (values: DemandAssumptions) => void
+}) {
+  const names = Object.keys(demandLabels) as (keyof DemandAssumptions)[]
+  const [draft, setDraft] = useState(() => Object.fromEntries(names.map((key) => [key, String(demandAssumptions[key])])))
+  const values = Object.fromEntries(names.map((key) => [key, draft[key] === '' ? NaN : Number(draft[key])]))
+  const valid = validDemandAssumptions(values)
+  return <form onSubmit={(event) => {
+    event.preventDefault()
+    if (valid) updateDemandAssumptions(values)
+  }}>
+    <div className="analytics-form-fields">
+      {names.map((key) => <label className="analytics-label" key={key}>{demandLabels[key]}
+        <input className="analytics-input" type="number" step="any" min={DEMAND_RANGES[key][0]} max={DEMAND_RANGES[key][1]}
+          value={draft[key]} required onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
+      </label>)}
+    </div>
+    <button type="submit" className="analytics-button" disabled={!valid || names.every((name) => values[name] === demandAssumptions[name])}>Apply demand assumptions</button>
+  </form>
+}
+
+export default function Settings({ assumptions, updateAssumptions, error, city, dispatchMinuteOfDay, updateDispatchMinute,
+  demandAssumptions, updateDemandAssumptions }: SettingsProps) {
   return <section className="analytics-page settings-page" aria-label="Settings and Methodology">
     <PageHeading title="Settings and Methodology" description="Configure the operating model and inspect how estimates are calculated."
       action={<Badge tone="accent"><BookOpen size={13} /> Simulation model</Badge>} />
 
     <AssumptionsForm key={fields.map(({ name }) => assumptions[name]).join('|')}
       assumptions={assumptions} updateAssumptions={updateAssumptions} error={error} />
+
+    {city?.metadata && <section className="analytics-panel analytics-panel-content toronto-assumptions">
+      <PanelHeading title="Toronto operating assumptions" description="Applies to both policies. Changes restart the simulated run." />
+      <label className="analytics-label">Modeled dispatch time (Toronto)
+        <input className="analytics-input" type="time" value={formatClock(dispatchMinuteOfDay ?? 0)}
+          onChange={(event) => {
+            if (!event.target.value) return
+            const [hour, minute] = event.target.value.split(':').map(Number)
+            updateDispatchMinute?.(hour * 60 + minute)
+          }} />
+      </label>
+      {demandAssumptions && updateDemandAssumptions && <DemandSettings key={Object.values(demandAssumptions).join('|')}
+        demandAssumptions={demandAssumptions} updateDemandAssumptions={updateDemandAssumptions} />}
+    </section>}
+
+    {city?.metadata && <SourceTransparency city={city} />}
 
     <section className="analytics-panel analytics-panel-content">
       <PanelHeading title="Impact calculations" description="Charts and live metrics share these formulas and the same simulation ledger." />
@@ -135,7 +179,8 @@ export default function Settings({ assumptions, updateAssumptions, error }: Sett
         </details>
         <details open>
           <summary>Model scope</summary>
-          <p>WasteWise uses a fictional city and illustrative operating assumptions. Estimated costs cover fuel and modeled labor. Tailpipe CO₂ covers modeled fuel combustion. A municipal pilot would calibrate demand and operating rates using sensor readings and local fleet data.</p>
+          <p>{city?.metadata ? 'Toronto roads and receptacle locations use municipal records. All operations use modeled assumptions.'
+            : 'Harbor City uses fictional geography and illustrative operating assumptions.'} Estimated costs cover fuel and modeled labor. Tailpipe CO₂ covers modeled fuel combustion.</p>
         </details>
       </div>
     </section>

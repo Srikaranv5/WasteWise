@@ -5,6 +5,7 @@ import { InstancedMesh, Color, Object3D, Shape, OrthographicCamera, Vector3, Gro
 import { toWorld, WORLD_SCALE } from '../../domain/geometry'
 import type { City, Point } from '../../domain/model'
 import { truckPosition, type BinMarker, type MapSceneProps, type TruckMarker } from '../city2d/mapPresentation'
+import GeographicGround from './GeographicGround'
 
 type XYZ = [number, number, number]
 interface Instance {
@@ -263,11 +264,12 @@ function BinLabel({ marker }: { marker: BinMarker | undefined }) {
 const TRUCK_SCALE = 1.8
 const TRUCK_CHIP_HEIGHT = 0.9
 
-function TruckMesh({ truck, nodes, readClock, onSelectTruck }: {
+function TruckMesh({ truck, nodes, readClock, onSelectTruck, geographic }: {
   truck: TruckMarker
   nodes: MapSceneProps['nodes']
   readClock: MapSceneProps['readClock']
   onSelectTruck: MapSceneProps['onSelectTruck']
+  geographic: boolean
 }) {
   const group = useRef<Group>(null)
   const serviceMarker = useRef<Mesh>(null)
@@ -287,10 +289,10 @@ function TruckMesh({ truck, nodes, readClock, onSelectTruck }: {
       onPointerOut={() => setHover(false)} onClick={(event) => { event.stopPropagation(); onSelectTruck(truck.selected ? null : truck.id) }}>
       {/* The halo and screen-sized chip keep the truck readable at overview zoom and above buildings. */}
       <mesh position={[0, 0.012, 0]} rotation-x={-Math.PI / 2} raycast={() => undefined}>
-        <circleGeometry args={[truck.selected ? 0.78 : 0.62, 28]} />
+        <circleGeometry args={[geographic ? (truck.selected ? .21 : .16) : (truck.selected ? .78 : .62), 28]} />
         <meshBasicMaterial color={truck.color} transparent opacity={truck.selected ? 0.42 : 0.28} depthWrite={false} />
       </mesh>
-      <group scale={TRUCK_SCALE}>
+      <group scale={geographic ? 0.26 : TRUCK_SCALE}>
       <mesh position={[-0.12, 0.16, 0]}>
         <boxGeometry args={[0.36, 0.22, 0.22]} />
         <meshStandardMaterial color={truck.color} metalness={0.1} />
@@ -314,7 +316,7 @@ function TruckMesh({ truck, nodes, readClock, onSelectTruck }: {
         <meshBasicMaterial color="#ffda91" />
       </mesh>
       </group>
-      <Html position={[0, TRUCK_CHIP_HEIGHT, 0]} center zIndexRange={[9, 7]} className="ww-three-truck-anchor"
+      <Html position={[0, geographic ? .28 : TRUCK_CHIP_HEIGHT, 0]} center zIndexRange={[9, 7]} className="ww-three-truck-anchor"
         style={{ pointerEvents: 'none' }}>
         <span ref={chip} className={'ww-three-truck' + (truck.selected ? ' is-selected' : '')}
           style={{ '--truck': truck.color } as CSSProperties} data-truck={truck.id}>
@@ -325,18 +327,18 @@ function TruckMesh({ truck, nodes, readClock, onSelectTruck }: {
   )
 }
 
-function VehicleLayer({ routes, trucks, nodes, readClock, onSelectTruck }: Pick<
-  MapSceneProps, 'routes' | 'trucks' | 'nodes' | 'readClock' | 'onSelectTruck'
+function VehicleLayer({ routes, trucks, nodes, readClock, onSelectTruck, city }: Pick<
+  MapSceneProps, 'routes' | 'trucks' | 'nodes' | 'readClock' | 'onSelectTruck' | 'city'
 >) {
   return (
     <group>
       {routes.filter((route) => route.points.length > 1).map((route) => (
-        <Line key={route.truckId} points={route.points.map((point) => toWorld(point, 0.019))}
+        <Line key={route.truckId + route.kind} points={route.points.map((point) => toWorld(point, city.metadata ? .0025 : .019))}
           color={route.color} lineWidth={route.emphasized ? 3 : 1.3}
           transparent opacity={route.emphasized ? 0.91 : 0.32} raycast={() => undefined} />
       ))}
       {trucks.map((truck) => (
-        <TruckMesh key={truck.id} truck={truck} nodes={nodes} readClock={readClock} onSelectTruck={onSelectTruck} />
+        <TruckMesh key={truck.id} truck={truck} nodes={nodes} readClock={readClock} onSelectTruck={onSelectTruck} geographic={!!city.metadata} />
       ))}
     </group>
   )
@@ -348,13 +350,14 @@ interface CameraFrame {
   readonly span: number
 }
 
-function cameraFrame(city: City): CameraFrame {
+function cameraFrame(city: City, topDown: boolean): CameraFrame {
   const focus = toWorld(cityCenter(city))
   const span = Math.max(city.bounds.max.x - city.bounds.min.x, city.bounds.max.y - city.bounds.min.y) * WORLD_SCALE
   return {
     focus,
     span,
-    position: [focus[0] + span * 0.96, span * 1.27, focus[2] + span * 1.38],
+    position: topDown ? [focus[0], span * 1.9, focus[2] + span * 0.08]
+      : [focus[0] + span * 0.96, span * 1.27, focus[2] + span * 1.38],
   }
 }
 
@@ -406,7 +409,7 @@ function CameraRig({ frame, resetCount, reducedMotion }: {
 
   return (
     <OrbitControls ref={controls} enableDamping={!reducedMotion} dampingFactor={0.16} enablePan
-      minPolarAngle={0.13} maxPolarAngle={Math.PI * 0.485}
+      minPolarAngle={0.035} maxPolarAngle={Math.PI * 0.485}
       minZoom={startZoom * 0.55} maxZoom={startZoom * 4.8} keyEvents
       onStart={() => { pending.current = null }} />
   )
@@ -423,21 +426,22 @@ function ContextMonitor({ onContextLost }: { onContextLost: () => void }) {
 }
 
 export default function CityScene(scene: MapSceneProps & { readonly onContextLost: () => void }) {
-  const frame = useMemo(() => cameraFrame(scene.city), [scene.city])
+  const frame = useMemo(() => cameraFrame(scene.city, scene.topDown), [scene.city, scene.topDown])
   const camera = useMemo(() => ({
     position: frame.position, near: 0.1, far: Math.max(100, frame.span * 6),
   }), [frame])
-  const pulse = !scene.reducedMotion && scene.markers.some((marker) => marker.spec.id === scene.selectedBinId)
+  const pulse = !scene.reducedMotion && !scene.lowQuality && scene.markers.some((marker) => marker.spec.id === scene.selectedBinId)
   return (
     <div className="ww-city-three">
-      <Canvas orthographic camera={camera} dpr={[1, 1.45]} frameloop={scene.animated || pulse ? 'always' : 'demand'}
+      <Canvas orthographic camera={camera} dpr={scene.lowQuality ? 0.68 : [1, 1.45]} frameloop={scene.animated || pulse ? 'always' : 'demand'}
         gl={{ alpha: false, antialias: true, powerPreference: 'low-power' }} aria-label="3D city canvas">
         <color attach="background" args={['#0b1720']} />
         <ambientLight intensity={1.27} />
         <hemisphereLight args={['#bdd7ec', '#252e4a', 1.06]} />
         <directionalLight position={[20, 35, 15]} color="#f4ffff" intensity={1.18} />
-        <Ground city={scene.city} nodes={scene.nodes} />
-        <BinPins {...scene} />
+        {scene.city.metadata ? <GeographicGround city={scene.city} nodes={scene.nodes} layers={scene.layers} />
+          : <Ground city={scene.city} nodes={scene.nodes} />}
+        <BinPins {...scene} reducedMotion={scene.reducedMotion || scene.lowQuality} />
         <VehicleLayer {...scene} />
         <CameraRig frame={frame} resetCount={scene.resetCount} reducedMotion={scene.reducedMotion} />
         <ContextMonitor onContextLost={scene.onContextLost} />

@@ -24,20 +24,24 @@ describe('deterministic fictional city', () => {
   it('connects every valid bin node to the depot over positive road edges', () => {
     const city = createCity(11)
     const nodes = new Map(city.nodes.map((node) => [node.id, node]))
+    const adjacency = new Map(city.nodes.map((node) => [node.id, [] as string[]]))
+    for (const edge of city.edges) {
+      const from = nodes.get(edge.from)
+      const to = nodes.get(edge.to)
+      expect(from).toBeDefined()
+      expect(to).toBeDefined()
+      expect(edge.distanceKm).toBeGreaterThan(0)
+      if (from && to) {
+        expect(edge.distanceKm).toBeCloseTo(Math.hypot(from.position.x - to.position.x, from.position.y - to.position.y))
+        adjacency.get(edge.from)?.push(edge.to)
+        adjacency.get(edge.to)?.push(edge.from)
+      }
+    }
     const connected = new Set([city.depotNodeId])
     const queue = [city.depotNodeId]
     for (const node of queue) {
-      for (const edge of city.edges) {
-        const from = nodes.get(edge.from)
-        const to = nodes.get(edge.to)
-        expect(from).toBeDefined()
-        expect(to).toBeDefined()
-        expect(edge.distanceKm).toBeGreaterThan(0)
-        if (from && to) {
-          expect(edge.distanceKm).toBeCloseTo(Math.hypot(from.position.x - to.position.x, from.position.y - to.position.y))
-        }
-        const neighbor = edge.from === node ? edge.to : edge.to === node ? edge.from : null
-        if (neighbor && !connected.has(neighbor)) {
+      for (const neighbor of adjacency.get(node) ?? []) {
+        if (!connected.has(neighbor)) {
           connected.add(neighbor)
           queue.push(neighbor)
         }

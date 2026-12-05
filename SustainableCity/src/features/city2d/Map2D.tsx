@@ -1,9 +1,9 @@
 import { CRS, divIcon, latLngBounds, type Marker as LeafletMarker } from 'leaflet'
-import { useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { CircleMarker, MapContainer, Marker, Polygon, Polyline, Rectangle, Tooltip, useMap } from 'react-leaflet'
 import { toLeaflet } from '../../domain/geometry'
 import type { City } from '../../domain/model'
-import { truckPosition, type BinMarker, type MapSceneProps } from './mapPresentation'
+import { roadPoints, truckPosition, type BinMarker, type MapSceneProps } from './mapPresentation'
 import 'leaflet/dist/leaflet.css'
 
 function AutoFrame({ city, resetCount }: { city: City; resetCount: number }) {
@@ -34,6 +34,45 @@ const depotIcon = divIcon({
   html: '<span aria-hidden="true">D</span>',
   iconSize: [28, 28],
   iconAnchor: [14, 14],
+})
+
+const areaStyles = {
+  park: { color: '#498773', weight: .65, fillColor: '#284d43', fillOpacity: .78 },
+  water: { color: '#315f78', weight: .75, fillColor: '#213f54', fillOpacity: .95 },
+  'public-litter': { color: '#6cc8a6', weight: 1.4, fillColor: '#41a184', fillOpacity: .15, dashArray: '7 6' },
+  'residential-curbside': { color: '#b9a0ef', weight: 1.4, fillColor: '#8d73d1', fillOpacity: .16, dashArray: '3 5' },
+}
+
+const streetNames = ['Queen St E', 'Dundas St E', 'Gerrard St E', 'Broadview Ave', 'Carlaw Ave', 'Eastern Ave', 'Commissioners St']
+
+const GeographicLayers = memo(function GeographicLayers({ city, nodes, layers }: Pick<MapSceneProps, 'city' | 'nodes' | 'layers'>) {
+  const streets = useMemo(() => streetNames.flatMap((name) => {
+    const edge = city.edges.filter((item) => item.name === name).reduce<typeof city.edges[number] | undefined>(
+      (longest, item) => !longest || item.distanceKm > longest.distanceKm ? item : longest, undefined,
+    )
+    if (!edge) return []
+    const line = roadPoints(edge, nodes)
+    const label = document.createElement('span')
+    label.textContent = name
+    return [{ name, position: toLeaflet(line[Math.floor(line.length / 2)]),
+      icon: divIcon({ className: 'ww-street-label', html: label, iconSize: [95, 15], iconAnchor: [47, 7] }) }]
+  }), [city, nodes])
+  const footprints = useMemo(() => city.buildings.flatMap((building) => building.footprint
+    ? [{ id: building.id, rings: building.footprint.map((ring) => ring.map(toLeaflet)) }] : []), [city])
+  return <>
+    {city.areas?.filter((area) => area.kind === 'water' || area.kind === 'park'
+      || (area.kind === 'public-litter' && layers.serviceAreas) || (area.kind === 'residential-curbside' && layers.residential))
+      .map((area) => <Polygon key={area.kind + area.id} positions={area.polygons.map((polygon) => polygon.map((ring) => ring.map(toLeaflet)))}
+        interactive={area.kind === 'public-litter' || area.kind === 'residential-curbside'} pathOptions={areaStyles[area.kind]}>
+        {(area.kind === 'public-litter' || area.kind === 'residential-curbside') && <Tooltip sticky>
+          {area.name}{area.kind === 'residential-curbside' ? ' · Residential calendar context' : ' · Public litter service area'}
+        </Tooltip>}
+      </Polygon>)}
+    {layers.buildings && footprints.map(({ id, rings }) => <Polygon key={id} positions={rings} interactive={false}
+      pathOptions={{ color: '#4b6976', weight: .55, fillColor: '#344f62', fillOpacity: .83 }} />)}
+    {layers.roads && streets.map(({ name, position, icon }) =>
+      <Marker key={name} position={position} icon={icon} keyboard={false} interactive={false} zIndexOffset={-1_200} />)}
+  </>
 })
 
 function TruckMarkers({ trucks, nodes, readClock, animated, onSelectTruck }: MapSceneProps) {
@@ -82,14 +121,12 @@ function TruckMarkers({ trucks, nodes, readClock, animated, onSelectTruck }: Map
 }
 
 export default function Map2D(props: MapSceneProps) {
-  const { city, nodes, markers, selectedBinId, onSelectBin, routes, resetCount } = props
+  const { city, nodes, markers, selectedBinId, onSelectBin, routes, resetCount, layers } = props
   const depot = nodes.get(city.depotNodeId)?.position
-  const roads = useMemo(() => city.edges.flatMap((edge) => {
-    const from = nodes.get(edge.from)?.position
-    const to = nodes.get(edge.to)?.position
-    return from && to ? [[toLeaflet(from), toLeaflet(to)]] : []
-  }), [city.edges, nodes])
-  const buildings = useMemo(() => city.buildings.map((building) => {
+  const facility = city.metadata?.facility
+  const selectedAccess = markers.find(({ spec }) => spec.id === selectedBinId)?.spec.metadata?.roadAccessPosition
+  const roads = useMemo(() => city.edges.map((edge) => roadPoints(edge, nodes).map(toLeaflet)), [city.edges, nodes])
+  const buildings = useMemo(() => city.metadata ? [] : city.buildings.map((building) => {
     const { x, y } = building.position
     const halfWidth = building.widthKm / 2
     const halfDepth = building.depthKm / 2
@@ -97,7 +134,7 @@ export default function Map2D(props: MapSceneProps) {
       toLeaflet({ x: x - halfWidth, y: y - halfDepth }),
       toLeaflet({ x: x + halfWidth, y: y + halfDepth }),
     ]
-  }), [city.buildings])
+  }), [city])
   const districtLabels = useMemo(() => city.districts.map((district) => {
     const label = document.createElement('span')
     label.textContent = district.name
@@ -116,6 +153,7 @@ export default function Map2D(props: MapSceneProps) {
       zoomSnap={0.25}
       zoomDelta={0.75}
       attributionControl={false}
+      preferCanvas={!!city.metadata}
       boxZoom
       fadeAnimation={!props.reducedMotion}
       zoomAnimation={!props.reducedMotion}
@@ -123,6 +161,7 @@ export default function Map2D(props: MapSceneProps) {
     >
       <AutoFrame city={city} resetCount={resetCount} />
       <Rectangle bounds={bounds} interactive={false} pathOptions={{ color: '#355164', weight: 1, fillColor: '#0e1b24', fillOpacity: 0.88 }} />
+      {city.metadata && <GeographicLayers city={city} nodes={nodes} layers={layers} />}
       {city.districts.map((district) => (
         <Polygon
           key={district.id} positions={district.boundary.map(toLeaflet)}
@@ -138,21 +177,35 @@ export default function Map2D(props: MapSceneProps) {
         <CircleMarker key={`${position.x}-${position.y}`} center={toLeaflet(position)} radius={2} interactive={false}
           pathOptions={{ stroke: false, fillColor: '#5a9b81', fillOpacity: 0.42 }} />
       ))}
-      <Polyline positions={roads} interactive={false} pathOptions={{ color: '#1b2a35', weight: 10 }} />
-      <Polyline positions={roads} interactive={false} pathOptions={{ color: '#607a8a', weight: 1.6, opacity: 0.72 }} />
+      {layers.roads && <>
+        <Polyline positions={roads} interactive={false} pathOptions={{ color: '#1b2a35', weight: city.metadata ? 4 : 10 }} />
+        <Polyline positions={roads} interactive={false} pathOptions={{ color: '#607a8a', weight: city.metadata ? 1 : 1.6, opacity: 0.72 }} />
+      </>}
       {routes.map((route) => (
-        <Polyline key={route.truckId} positions={route.points.map(toLeaflet)} interactive={false}
-          pathOptions={{ color: route.color, weight: route.emphasized ? 4 : 2.5, opacity: route.emphasized ? 0.95 : 0.3, dashArray: '10 6' }} />
+        <Polyline key={route.truckId + route.kind} positions={route.points.map(toLeaflet)} interactive={false}
+          pathOptions={{ color: route.color, weight: route.emphasized ? 4 : 2.5, opacity: route.emphasized ? 0.95 : 0.38,
+            dashArray: route.kind === 'completed' ? undefined : '10 6' }} />
       ))}
       {city.districts.map((district, index) => (
         <Marker key={district.id} position={toLeaflet(district.center)} icon={districtLabels[index]}
           keyboard={false} interactive={false} zIndexOffset={-1_000} />
       ))}
       {depot && (
-        <Marker position={toLeaflet(depot)} icon={depotIcon} title="Collection depot" zIndexOffset={500}>
-          <Tooltip direction="top" offset={[0, -15]}>Collection depot</Tooltip>
+        <Marker position={toLeaflet(facility?.position ?? depot)} icon={depotIcon}
+          title={facility?.name ?? 'Collection depot'} zIndexOffset={500}>
+          <Tooltip direction="top" offset={[0, -15]}>{facility ? <>
+            <strong>{facility.name}</strong><br />{facility.address}<br />
+            Documented waste facility used as an assumed simulation start/end point.
+          </> : 'Collection depot'}</Tooltip>
         </Marker>
       )}
+      {facility && depot && <CircleMarker center={toLeaflet(depot)} radius={4} pathOptions={{ color: '#9ceacf', fillOpacity: .9 }}>
+        <Tooltip>Modeled start/end on the public road network</Tooltip>
+      </CircleMarker>}
+      {selectedAccess && layers.roads && <CircleMarker center={toLeaflet(selectedAccess)} radius={4}
+        pathOptions={{ color: '#d4efe9', weight: 1, fillColor: '#528c8a', fillOpacity: .95 }}>
+        <Tooltip>Selected receptacle’s modeled road access</Tooltip>
+      </CircleMarker>}
       {markers.map((marker) => {
         const selected = marker.spec.id === selectedBinId
         return (

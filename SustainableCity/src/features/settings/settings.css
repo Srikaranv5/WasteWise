@@ -60,3 +60,12 @@
   .settings-calculations { grid-template-columns: minmax(0, 1fr); }
 }
 .settings-form .analytics-input[aria-invalid="true"] { border-color: var(--analytics-critical); }
+.source-transparency details { margin-block: 12px; }
+.source-transparency summary { margin-block: 8px; cursor: pointer; }
+.source-transparency a { color: #8defc6; }
+.source-transparency code { overflow-wrap: anywhere; }
+.dataset-source-list { display: grid; gap: 10px; padding-inline-start: 20px; }
+.dataset-source-list span { display: block; color: var(--muted); font-size: 12px; }
+.dataset-calendar { max-height: 275px; overflow: auto; margin-top: 10px; }
+.toronto-assumptions > label { max-width: 220px; margin-block: 10px; }
+.toronto-assumptions form > button { margin-top: 12px; }

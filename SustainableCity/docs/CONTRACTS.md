@@ -28,3 +28,14 @@ Volume is measured in liters, rates in liters per hour, time until full in hours
 ## View integration
 
 [domain/views.ts](../src/domain/views.ts) defines feature props. The store owns live and comparison configuration, selections, filters, previews, playback, and the timer. UI uses explicit initialize, reset, play, pause, step, speed, selection, scenario, preview, comparison, replay and settings actions. View-level adapters pass immutable data and callbacks to the feature modules. Compatible contract additions need agreement before they land.
+
+## M19 dataset and scheduling contracts
+
+The M19 specification authorizes these additive contracts. Integration owns `domain/datasets.ts`, `domain/model.ts`, and the data loader. `createCity(seed)` remains the procedural provider. Geographic data passes `validateGeographicCity` before the application installs it. The engine receives one `City` from either source and uses the same forecast, routing, and simulation APIs.
+
+- `City.metadata`, `City.areas`, and `City.residentialCalendars` are optional. Geographic metadata identifies dataset version, bounds, projection, sources, facility, coverage, and the service profile. Bin metadata carries provenance, its original coordinate and separate road access, and published frequency when matched.
+- `RoadEdge.directed` defaults to `false`. Geographic `geometry` follows `from` to `to` and includes both nodes. A reverse arc exists for undirected edges only. Distance is the sum of the polyline lengths. The path cache belongs to the city object and reverses cached paths only on wholly bidirectional graphs.
+- `ScenarioConfig.collectionSchedule` optionally selects a modeled public litter profile or a dated residential calendar. Geographic datasets supply a default profile. The legacy `dispatchMinuteOfDay` remains the procedural dispatch time and supplies the modeled local dispatch time when a geographic calendar has no published time.
+- The planner records required and unassigned urgent bin IDs for scheduled profiles. The simulation records missed service at the dispatch deadline after applying due arrivals and service tasks. Comparison metrics expose the counts for scheduled profiles. Existing metrics and ledger balance retain their meaning.
+- Geographic travel rounds once per stop-to-stop leg. Intermediate travel segments can end at fractional elapsed minutes and carry directed road geometry. Arrival, service, and completion remain ordered and reproducible. Harbor City retains per-edge whole-minute timing.
+- Toronto demand assumptions configure simulated starting fill, rate, hourly variation, and weekends. State applies a modeled bin capacity to the active city before creating either run. Both views and policies read that same modeled capacity and geometry.

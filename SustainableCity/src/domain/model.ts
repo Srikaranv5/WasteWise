@@ -1,6 +1,17 @@
+import type { BinMetadata, CityDatasetMetadata, CollectionCalendar, CollectionSchedule, GeographicArea, PolygonRings } from './datasets'
+
 export interface Point { readonly x: number; readonly y: number }
 export interface RoadNode { readonly id: string; readonly position: Point }
-export interface RoadEdge { readonly from: string; readonly to: string; readonly distanceKm: number }
+export interface RoadEdge {
+  readonly from: string
+  readonly to: string
+  readonly distanceKm: number
+  readonly directed?: boolean
+  readonly geometry?: readonly Point[]
+  readonly sourceId?: string
+  readonly name?: string
+  readonly roadClass?: string
+}
 export type DistrictKind = 'residential' | 'commercial' | 'downtown' | 'industrial' | 'recreational'
 export type WasteCategory = 'general' | 'recycling' | 'organic'
 export type Policy = 'traditional' | 'adaptive'
@@ -20,6 +31,9 @@ export interface Building {
   readonly widthKm: number
   readonly depthKm: number
   readonly heightKm: number
+  readonly footprint?: PolygonRings
+  readonly heightProvenance?: 'documented' | 'estimated'
+  readonly sourceId?: string
 }
 export interface BinSpec {
   readonly id: string
@@ -29,6 +43,7 @@ export interface BinSpec {
   readonly category: WasteCategory
   readonly capacityL: number
   readonly baseRateLPerHour: number
+  readonly metadata?: BinMetadata
 }
 export interface City {
   readonly id: string
@@ -42,6 +57,9 @@ export interface City {
   readonly trees: readonly Point[]
   readonly depotNodeId: string
   readonly bounds: { readonly min: Point; readonly max: Point }
+  readonly metadata?: CityDatasetMetadata
+  readonly areas?: readonly GeographicArea[]
+  readonly residentialCalendars?: readonly CollectionCalendar[]
 }
 export interface BinState {
   readonly binId: string
@@ -95,6 +113,8 @@ export interface RoutePlan {
   readonly routes: readonly TruckRoute[]
   readonly unassignedBinIds: readonly string[]
   readonly unassignedReasons: Readonly<Record<string, string>>
+  readonly requiredBinIds?: readonly string[]
+  readonly unassignedUrgentBinIds?: readonly string[]
 }
 export interface PlaybackSegment {
   readonly type: 'travel' | 'service'
@@ -102,6 +122,7 @@ export interface PlaybackSegment {
   readonly endMinute: number
   readonly fromNodeId: string
   readonly toNodeId: string
+  readonly geometry?: readonly Point[]
 }
 export interface RouteTimeline {
   readonly id: string
@@ -129,6 +150,13 @@ export interface OperatingAssumptions {
   readonly serviceMinutes: number
   readonly maxRouteMinutes: number
 }
+export interface DemandAssumptions {
+  readonly binCapacityL: number
+  readonly startingFillScale: number
+  readonly rateScale: number
+  readonly hourlyVariation: number
+  readonly weekendMultiplier: number
+}
 export interface ScenarioConfig {
   readonly name: string
   readonly demandSeed: number
@@ -138,6 +166,8 @@ export interface ScenarioConfig {
   readonly collectionThreshold: number
   readonly events: readonly DemandEvent[]
   readonly assumptions: OperatingAssumptions
+  readonly collectionSchedule?: CollectionSchedule
+  readonly demandAssumptions?: DemandAssumptions
 }
 export interface DemandHour {
   readonly minute: number
@@ -164,6 +194,8 @@ export interface RunTotals {
   readonly distanceKm: number
   readonly operatingMinutes: number
   readonly stops: number
+  readonly missedService?: number
+  readonly unassignedUrgent?: number
 }
 export interface SimulationSnapshot {
   readonly minute: number
@@ -181,6 +213,7 @@ export type SimulationEvent =
   | { readonly type: 'service'; readonly minute: number; readonly truckId: string; readonly binId: string }
   | { readonly type: 'depot'; readonly minute: number; readonly truckId: string }
   | { readonly type: 'complete'; readonly minute: number; readonly truckId: string; readonly routeId: string }
+  | { readonly type: 'missed-service'; readonly minute: number; readonly binId: string; readonly planId: string }
 export interface SeriesPoint {
   readonly minute: number
   readonly averageFillFraction: number
@@ -210,6 +243,8 @@ export interface SustainabilityMetrics {
   readonly stops: number
   readonly storedL: number
   readonly generatedL: number
+  readonly missedService?: number
+  readonly unassignedUrgent?: number
 }
 export interface ComparisonResult {
   readonly cityId: string
@@ -217,7 +252,8 @@ export interface ComparisonResult {
   readonly durationMinutes: number
   readonly traditional: SustainabilityMetrics
   readonly adaptive: SustainabilityMetrics
-  readonly differences: Readonly<Record<keyof SustainabilityMetrics, number | null>>
+  readonly differences: Readonly<{ [Metric in keyof SustainabilityMetrics]: number | null }>
   readonly traditionalSeries: readonly SeriesPoint[]
   readonly adaptiveSeries: readonly SeriesPoint[]
+  readonly dataset?: Pick<CityDatasetMetadata, 'datasetId' | 'regionName' | 'importedAt' | 'datasetChecksum' | 'sources'>
 }

@@ -1,7 +1,7 @@
-import { DAY_MINUTES } from '../../domain/config'
 import { fillFraction } from '../../domain/geometry'
 import type { BinSpec, City, Forecast, ScenarioConfig, SimulationSnapshot } from '../../domain/model'
-import { announcedMultiplier } from '../world/demand'
+import { minutesUntilCollection } from '../simulation/calendar'
+import { announcedMultiplier, configuredRate } from '../world/demand'
 
 const observationWeight = 0.28
 
@@ -36,16 +36,16 @@ function forecastWindow(config: ScenarioConfig, bin: BinSpec, minute: number, ra
 }
 
 export function forecastBins(snapshot: SimulationSnapshot, city: City, config: ScenarioConfig): Readonly<Record<string, Forecast>> {
-  const untilDispatch = (config.dispatchMinuteOfDay - snapshot.minute % DAY_MINUTES + DAY_MINUTES) % DAY_MINUTES || DAY_MINUTES
   const horizonMinutes = config.forecastHorizonHours * 60
   return Object.fromEntries(city.bins.map((bin) => {
     const state = snapshot.bins[bin.id]
     const fill = state?.fillL ?? 0
     const fraction = fillFraction(fill, bin.capacityL)
-    const rate = state?.observedRateLPerHour ?? bin.baseRateLPerHour
+    const rate = state?.observedRateLPerHour ?? configuredRate(config, bin)
     const forecast = forecastWindow(config, bin, snapshot.minute, rate, Math.max(0, bin.capacityL - fill), horizonMinutes)
     const { etaFullHours } = forecast
-    const beforeDispatch = etaFullHours !== null && etaFullHours * 60 <= untilDispatch
+    const untilDispatch = minutesUntilCollection(city, config, snapshot.minute, bin.id)
+    const beforeDispatch = etaFullHours !== null && untilDispatch !== null && etaFullHours * 60 <= untilDispatch
     const eligible = fraction >= config.collectionThreshold || beforeDispatch
     const priority = fraction >= 0.9 || (etaFullHours !== null && etaFullHours <= 4) ? 'critical'
       : eligible ? 'high' : fraction >= 0.5 ? 'watch' : 'normal'

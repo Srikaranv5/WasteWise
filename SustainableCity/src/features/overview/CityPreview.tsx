@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { TRUCK_COLORS, TRUCK_IDS } from '../../domain/config'
 import { fillColor, fillFraction } from '../../domain/geometry'
 import type { City, Point, SimulationSnapshot, TruckRoute } from '../../domain/model'
+import { roadPoints, routePoints } from '../city2d/mapPresentation'
 
 interface PreviewProps {
   city: City
@@ -110,15 +111,18 @@ export default function CityPreview({ city, snapshot, routes, selectedBinId, fla
         frame.restore()
       }
 
-      const nodes = new Map(city.nodes.map(({ id, position }) => [id, position]))
+      for (const area of city.areas ?? []) {
+        if (area.kind !== 'water' && area.kind !== 'park') continue
+        for (const [exterior] of area.polygons) polygon(exterior.map((point) => project(point)),
+          area.kind === 'water' ? '#28465d' : '#294e40')
+      }
+      const nodes = new Map(city.nodes.map((node) => [node.id, node]))
       frame.lineCap = 'round'
       frame.lineJoin = 'round'
       for (const edge of city.edges) {
-        const from = nodes.get(edge.from)
-        const to = nodes.get(edge.to)
-        if (!from || !to) continue
-        line([from, to], '#12202b', flat ? 4 : 5)
-        line([from, to], '#3b5260', 1)
+        const geometry = roadPoints(edge, nodes)
+        line(geometry, '#12202b', city.metadata ? 2 : flat ? 4 : 5)
+        line(geometry, '#3b5260', 1)
       }
 
       for (const tree of city.trees) circle(tree, flat ? 1.2 : 2.3, '#35645d')
@@ -129,7 +133,7 @@ export default function CityPreview({ city, snapshot, routes, selectedBinId, fla
         const { x, y } = building.position
         const xRadius = building.widthKm / 2
         const yRadius = building.depthKm / 2
-        const corners = [
+        const corners = building.footprint?.[0] ?? [
           { x: x - xRadius, y: y - yRadius },
           { x: x + xRadius, y: y - yRadius },
           { x: x + xRadius, y: y + yRadius },
@@ -138,18 +142,17 @@ export default function CityPreview({ city, snapshot, routes, selectedBinId, fla
         const base = corners.map((point) => project(point))
         const roof = corners.map((point) => project(point, building.heightKm))
         if (!flat) {
-          polygon([roof[0], roof[1], base[1], base[0]], '#2f4857')
-          polygon([roof[1], roof[2], base[2], base[1]], '#213644')
+          for (let index = 0; index < (building.footprint ? corners.length : 2); index += 1) {
+            const next = (index + 1) % corners.length
+            polygon([roof[index], roof[next], base[next], base[index]], index % 2 ? '#213644' : '#2f4857')
+          }
         }
         polygon(roof, flat ? '#36515c' : '#526d7a', '#213948')
       }
 
       for (const route of routes ?? []) {
         const color = TRUCK_COLORS[TRUCK_IDS.findIndex((id) => id === route.truckId)] ?? '#34d399'
-        const points = route.pathNodeIds.flatMap((nodeId) => {
-          const position = nodes.get(nodeId)
-          return position ? [position] : []
-        })
+        const points = routePoints(city, route.pathNodeIds, nodes)
         line(points, '#0b171e', 7)
         line(points, color, 3.3)
       }
@@ -164,7 +167,7 @@ export default function CityPreview({ city, snapshot, routes, selectedBinId, fla
         if (isSelected) circle(bin.position, radius + 3, '#ffffff00', '#f1f5f9')
       }
 
-      const depot = nodes.get(city.depotNodeId)
+      const depot = city.metadata?.facility.position ?? nodes.get(city.depotNodeId)?.position
       if (depot) {
         const [x, y] = project(depot)
         polygon([[x, y - 7], [x + 7, y], [x, y + 7], [x - 7, y]], '#defff5', '#234438')
@@ -182,6 +185,6 @@ export default function CityPreview({ city, snapshot, routes, selectedBinId, fla
     ref={canvas}
     className="analytics-city-canvas"
     role="img"
-    aria-label={flat ? 'City roads and selected collection routes' : `${city.name} isometric overview with smart bins and depot`}
+    aria-label={flat ? 'City roads and selected collection routes' : `${city.name} isometric overview with ${city.metadata ? 'documented receptacles and modeled depot' : 'smart bins and depot'}`}
   />
 }
